@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#081B35"/>
+            <corners android:radius="24dp"/>
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_logo"/>
+</layer-list>
