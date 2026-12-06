@@ -1,70 +1,135 @@
 package com.rahgeer.netbooster
 
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import android.content.Intent
+import android.graphics.Color
 import android.net.TrafficStats
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
     private val h = Handler(Looper.getMainLooper())
-    private lateinit var tvType: TextView
-    private lateinit var tvNet: TextView
-    private lateinit var tvDown: TextView
-    private lateinit var tvUp: TextView
+    private lateinit var tvStatus: TextView
+    private lateinit var tvSpeed: TextView
     private lateinit var tvTotal: TextView
     private var lastRx = 0L
     private var lastTx = 0L
 
-    private fun tv(size: Float, color: String): TextView = TextView(this).apply {
-        textSize = size; setTextColor(android.graphics.Color.parseColor(color)); setPadding(0, 12, 0, 12)
+    private fun go(cls: Class<*>, title: String) {
+        startActivity(Intent(this, cls).putExtra("title", title))
     }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        val sv = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#081B35")) }
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(48, 96, 48, 48)
-            setBackgroundColor(android.graphics.Color.parseColor("#081B35")); gravity = Gravity.TOP
+            orientation = LinearLayout.VERTICAL
+            setPadding(UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 40), UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 12))
         }
-        root.addView(tv(24f, "#24C9F5").apply { text = "RAHGEER NET BOOSTER" })
-        root.addView(tv(12f, "#F4F8FC").apply { text = "SMART NETWORK • BETTER SPEED • STRONGER CONNECTION" })
-        tvType = tv(18f, "#F4F8FC"); tvNet = tv(18f, "#F4F8FC")
-        tvDown = tv(18f, "#F4F8FC"); tvUp = tv(18f, "#F4F8FC"); tvTotal = tv(16f, "#E7EDF4")
-        listOf(tvType, tvNet, tvDown, tvUp, tvTotal).forEach { root.addView(it) }
-        setContentView(root)
-        lastRx = TrafficStats.getTotalRxBytes(); lastTx = TrafficStats.getTotalTxBytes()
+        sv.addView(root)
+        root.addView(UI.text(this, "RAHGEER NET BOOSTER", 24f, "#24C9F5", true))
+        root.addView(UI.text(this, "SMART NETWORK • BETTER SPEED • STRONGER CONNECTION", 10f))
+
+        val card = UI.card(this)
+        tvStatus = UI.text(this, "", 16f)
+        tvSpeed = UI.text(this, "", 20f, "#24C9F5", true)
+        card.addView(tvStatus)
+        card.addView(tvSpeed)
+        card.addView(UI.text(this, "Ping / Jitter: run Speed Test", 13f, "#E7EDF4"))
+        root.addView(card)
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val b1 = UI.button(this, "START SPEED TEST", "#087BCE")
+        val b2 = UI.button(this, "SMART OPTIMIZE", "#1BAA4B")
+        b1.setOnClickListener { go(SpeedTestActivity::class.java, "") }
+        b2.setOnClickListener { go(DiagnosisActivity::class.java, "") }
+        row.addView(b1, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(b2, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(row)
+
+        val items = listOf(
+            Triple("🚀", "Network\nOptimizer", DiagnosisActivity::class.java),
+            Triple("📈", "Live\nMonitor", LiveMonitorActivity::class.java),
+            Triple("▦", "Apps\nData Usage", SoonActivity::class.java),
+            Triple("📡", "Hotspot\nMonitor", SoonActivity::class.java),
+            Triple("📶", "Wi-Fi\nAnalyzer", WifiActivity::class.java),
+            Triple("🗼", "Mobile\nNetwork", SoonActivity::class.java),
+            Triple("📊", "Data\nReports", SoonActivity::class.java),
+            Triple("🛡", "DNS\nOptimizer", DnsActivity::class.java),
+            Triple("🌐", "Network\nDiagnosis", DiagnosisActivity::class.java),
+            Triple("⚙", "Settings", SoonActivity::class.java)
+        )
+        for (r in 0..1) {
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, UI.dp(this@MainActivity, 6), 0, 0)
+            }
+            for (k in 0..4) {
+                val it = items[r * 5 + k]
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = UI.bg(this@MainActivity, "#0B2A4F", "#087BCE")
+                    setPadding(0, UI.dp(this@MainActivity, 10), 0, UI.dp(this@MainActivity, 10))
+                }
+                cell.addView(UI.text(this, it.first, 22f).apply { gravity = Gravity.CENTER })
+                cell.addView(UI.text(this, it.second, 10f).apply { gravity = Gravity.CENTER })
+                cell.setOnClickListener { _ -> go(it.third, it.second.replace("\n", " ")) }
+                val lp = LinearLayout.LayoutParams(0, -2, 1f)
+                lp.setMargins(UI.dp(this, 3), 0, UI.dp(this, 3), 0)
+                line.addView(cell, lp)
+            }
+            root.addView(line)
+        }
+
+        val sum = UI.card(this)
+        sum.addView(UI.text(this, "Network Summary", 16f, "#24C9F5", true))
+        tvTotal = UI.text(this, "", 13f)
+        sum.addView(tvTotal)
+        sum.addView(UI.text(this, "Top App: soon • Hotspot: soon", 12f, "#E7EDF4"))
+        root.addView(sum)
+
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val navItems = listOf("🏠\nHome", "⏱\nSpeed Test", "📶\nMonitor", "▦\nMore", "👤\nAbout")
+        navItems.forEachIndexed { idx, label ->
+            val t = UI.text(this, label, 11f, if (idx == 0) "#24C9F5" else "#F4F8FC").apply { gravity = Gravity.CENTER }
+            t.setOnClickListener {
+                when (idx) {
+                    1 -> go(SpeedTestActivity::class.java, "")
+                    2 -> go(LiveMonitorActivity::class.java, "")
+                    3 -> go(SoonActivity::class.java, "More")
+                    4 -> go(SoonActivity::class.java, "About")
+                }
+            }
+            nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(nav)
+
+        setContentView(sv)
+        lastRx = TrafficStats.getTotalRxBytes()
+        lastTx = TrafficStats.getTotalTxBytes()
         tick()
     }
 
-    private fun fmt(bytes: Long): String = when {
-        bytes >= 1L shl 30 -> "%.2f GB".format(bytes / 1073741824.0)
-        bytes >= 1L shl 20 -> "%.2f MB".format(bytes / 1048576.0)
-        else -> "%.1f KB".format(bytes / 1024.0)
-    }
-
     private fun tick() {
-        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-        tvType.text = "Network: " + when {
-            caps == null -> "None"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-            else -> "Other"
-        }
-        tvNet.text = "Internet: " + if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) "Available" else "Not available"
-        val rx = TrafficStats.getTotalRxBytes(); val tx = TrafficStats.getTotalTxBytes()
-        tvDown.text = "Download: ${fmt(rx - lastRx)}/s"
-        tvUp.text = "Upload: ${fmt(tx - lastTx)}/s"
-        tvTotal.text = "Since boot — received ${fmt(rx)} • sent ${fmt(tx)}"
-        lastRx = rx; lastTx = tx
+        val rx = TrafficStats.getTotalRxBytes()
+        val tx = TrafficStats.getTotalTxBytes()
+        tvStatus.text = "Network: ${UI.netType(this)}\nInternet: ${if (UI.online(this)) "Available" else "Not available"}"
+        tvSpeed.text = "⬇ ${UI.fmt(rx - lastRx)}/s   ⬆ ${UI.fmt(tx - lastTx)}/s"
+        tvTotal.text = "Total Download: ${UI.fmt(rx)}   Total Upload: ${UI.fmt(tx)}  (since boot)"
+        lastRx = rx
+        lastTx = tx
         h.postDelayed({ tick() }, 1000)
     }
 
-    override fun onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy() }
+    override fun onDestroy() {
+        h.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
 }
