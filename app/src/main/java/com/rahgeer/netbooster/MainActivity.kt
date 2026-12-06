@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,8 +33,18 @@ class MainActivity : AppCompatActivity() {
             setPadding(UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 40), UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 12))
         }
         sv.addView(root)
-        root.addView(UI.text(this, "RAHGEER NET BOOSTER", 24f, "#24C9F5", true))
-        root.addView(UI.text(this, "SMART NETWORK • BETTER SPEED • STRONGER CONNECTION", 10f))
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val logo = ImageView(this).apply { setImageResource(R.drawable.ic_logo) }
+        head.addView(logo, LinearLayout.LayoutParams(UI.dp(this, 64), UI.dp(this, 64)))
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(UI.text(this, "RAHGEER NET BOOSTER", 22f, "#24C9F5", true))
+        titles.addView(UI.text(this, "SMART NETWORK • BETTER SPEED • STRONGER CONNECTION", 9f))
+        head.addView(titles)
+        root.addView(head)
 
         val card = UI.card(this)
         tvStatus = UI.text(this, "", 16f)
@@ -92,6 +103,10 @@ class MainActivity : AppCompatActivity() {
         val plp = LinearLayout.LayoutParams(-1, -2)
         plp.setMargins(0, UI.dp(this, 8), 0, 0)
         root.addView(phone, plp)
+
+        val boost = UI.button(this, "🧹 BOOST & CLEAN", "#1BAA4B")
+        boost.setOnClickListener { go(BoostActivity::class.java) }
+        root.addView(boost, LinearLayout.LayoutParams(-1, -2))
 
         val sum = UI.card(this)
         sum.addView(UI.text(this, "Network Summary", 16f, "#24C9F5", true))
