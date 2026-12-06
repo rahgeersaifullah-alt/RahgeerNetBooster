@@ -87,6 +87,12 @@ class MainActivity : AppCompatActivity() {
             root.addView(line)
         }
 
+        val phone = UI.button(this, "📱 PHONE HEALTH & TESTS", "#087BCE")
+        phone.setOnClickListener { go(PhoneActivity::class.java) }
+        val plp = LinearLayout.LayoutParams(-1, -2)
+        plp.setMargins(0, UI.dp(this, 8), 0, 0)
+        root.addView(phone, plp)
+
         val sum = UI.card(this)
         sum.addView(UI.text(this, "Network Summary", 16f, "#24C9F5", true))
         tvTotal = UI.text(this, "", 13f)
