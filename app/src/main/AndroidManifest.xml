@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>
     <application android:label="RAHGEER NET BOOSTER" android:theme="@style/Theme.Rahgeer" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -16,5 +20,13 @@
         <activity android:name=".DnsActivity" android:exported="false"/>
         <activity android:name=".DiagnosisActivity" android:exported="false"/>
         <activity android:name=".SoonActivity" android:exported="false"/>
+        <activity android:name=".AppsUsageActivity" android:exported="false"/>
+        <activity android:name=".HotspotActivity" android:exported="false"/>
+        <activity android:name=".MobileActivity" android:exported="false"/>
+        <activity android:name=".ReportsActivity" android:exported="false"/>
+        <activity android:name=".SettingsActivity" android:exported="false"/>
+        <activity android:name=".SmartOptimizeActivity" android:exported="false"/>
+        <activity android:name=".MoreActivity" android:exported="false"/>
+        <activity android:name=".AboutActivity" android:exported="false"/>
     </application>
 </manifest>
