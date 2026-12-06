@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val b1 = UI.button(this, "START SPEED TEST", "#087BCE")
         val b2 = UI.button(this, "SMART OPTIMIZE", "#1BAA4B")
-        b1.setOnClickListener { go(SpeedTestActivity::class.java) }
+        b1.setOnClickListener { go(SpeedTest2Activity::class.java) }
         b2.setOnClickListener { go(SmartOptimizeActivity::class.java) }
         row.addView(b1, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(b2, LinearLayout.LayoutParams(0, -2, 1f))
@@ -98,15 +98,19 @@ class MainActivity : AppCompatActivity() {
             root.addView(line)
         }
 
-        val phone = UI.button(this, "📱 PHONE HEALTH & TESTS", "#087BCE")
-        phone.setOnClickListener { go(PhoneActivity::class.java) }
-        val plp = LinearLayout.LayoutParams(-1, -2)
-        plp.setMargins(0, UI.dp(this, 8), 0, 0)
-        root.addView(phone, plp)
-
-        val boost = UI.button(this, "🧹 BOOST & CLEAN", "#1BAA4B")
-        boost.setOnClickListener { go(BoostActivity::class.java) }
-        root.addView(boost, LinearLayout.LayoutParams(-1, -2))
+        val extra = listOf<Pair<String, Class<*>>>(
+            "📱 PHONE HEALTH & TESTS" to PhoneActivity::class.java,
+            "🧹 BOOST & CLEAN" to BoostActivity::class.java,
+            "🧱 APP FIREWALL" to FirewallActivity::class.java,
+            "🧰 MORE TOOLS" to ToolsActivity::class.java
+        )
+        for ((n, c) in extra) {
+            val bt = UI.button(this, n, "#087BCE")
+            bt.setOnClickListener { go(c) }
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins(0, UI.dp(this, 6), 0, 0)
+            root.addView(bt, lp)
+        }
 
         val sum = UI.card(this)
         sum.addView(UI.text(this, "Network Summary", 16f, "#24C9F5", true))
@@ -123,9 +127,9 @@ class MainActivity : AppCompatActivity() {
             val t = UI.text(this, label, 11f, if (idx == 0) "#24C9F5" else "#F4F8FC").apply { gravity = Gravity.CENTER }
             t.setOnClickListener {
                 when (idx) {
-                    1 -> go(SpeedTestActivity::class.java)
+                    1 -> go(SpeedTest2Activity::class.java)
                     2 -> go(LiveMonitorActivity::class.java)
-                    3 -> go(MoreActivity::class.java)
+                    3 -> go(ToolsActivity::class.java)
                     4 -> go(AboutActivity::class.java)
                 }
             }
