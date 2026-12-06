@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -21,8 +20,8 @@ class MainActivity : AppCompatActivity() {
     private var lastRx = 0L
     private var lastTx = 0L
 
-    private fun go(cls: Class<*>, title: String) {
-        startActivity(Intent(this, cls).putExtra("title", title))
+    private fun go(cls: Class<*>) {
+        startActivity(Intent(this, cls))
     }
 
     override fun onCreate(b: Bundle?) {
@@ -47,23 +46,23 @@ class MainActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val b1 = UI.button(this, "START SPEED TEST", "#087BCE")
         val b2 = UI.button(this, "SMART OPTIMIZE", "#1BAA4B")
-        b1.setOnClickListener { go(SpeedTestActivity::class.java, "") }
-        b2.setOnClickListener { go(DiagnosisActivity::class.java, "") }
+        b1.setOnClickListener { go(SpeedTestActivity::class.java) }
+        b2.setOnClickListener { go(SmartOptimizeActivity::class.java) }
         row.addView(b1, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(b2, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(row)
 
-        val items = listOf(
-            Triple("🚀", "Network\nOptimizer", DiagnosisActivity::class.java),
+        val items = listOf<Triple<String, String, Class<*>>>(
+            Triple("🚀", "Network\nOptimizer", SmartOptimizeActivity::class.java),
             Triple("📈", "Live\nMonitor", LiveMonitorActivity::class.java),
-            Triple("▦", "Apps\nData Usage", SoonActivity::class.java),
-            Triple("📡", "Hotspot\nMonitor", SoonActivity::class.java),
+            Triple("▦", "Apps\nData Usage", AppsUsageActivity::class.java),
+            Triple("📡", "Hotspot\nMonitor", HotspotActivity::class.java),
             Triple("📶", "Wi-Fi\nAnalyzer", WifiActivity::class.java),
-            Triple("🗼", "Mobile\nNetwork", SoonActivity::class.java),
-            Triple("📊", "Data\nReports", SoonActivity::class.java),
+            Triple("🗼", "Mobile\nNetwork", MobileActivity::class.java),
+            Triple("📊", "Data\nReports", ReportsActivity::class.java),
             Triple("🛡", "DNS\nOptimizer", DnsActivity::class.java),
             Triple("🌐", "Network\nDiagnosis", DiagnosisActivity::class.java),
-            Triple("⚙", "Settings", SoonActivity::class.java)
+            Triple("⚙", "Settings", SettingsActivity::class.java)
         )
         for (r in 0..1) {
             val line = LinearLayout(this).apply {
@@ -71,16 +70,16 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, UI.dp(this@MainActivity, 6), 0, 0)
             }
             for (k in 0..4) {
-                val it = items[r * 5 + k]
+                val item = items[r * 5 + k]
                 val cell = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = UI.bg(this@MainActivity, "#0B2A4F", "#087BCE")
                     setPadding(0, UI.dp(this@MainActivity, 10), 0, UI.dp(this@MainActivity, 10))
                 }
-                cell.addView(UI.text(this, it.first, 22f).apply { gravity = Gravity.CENTER })
-                cell.addView(UI.text(this, it.second, 10f).apply { gravity = Gravity.CENTER })
-                cell.setOnClickListener { _ -> go(it.third, it.second.replace("\n", " ")) }
+                cell.addView(UI.text(this, item.first, 22f).apply { gravity = Gravity.CENTER })
+                cell.addView(UI.text(this, item.second, 10f).apply { gravity = Gravity.CENTER })
+                cell.setOnClickListener { go(item.third) }
                 val lp = LinearLayout.LayoutParams(0, -2, 1f)
                 lp.setMargins(UI.dp(this, 3), 0, UI.dp(this, 3), 0)
                 line.addView(cell, lp)
@@ -92,7 +91,9 @@ class MainActivity : AppCompatActivity() {
         sum.addView(UI.text(this, "Network Summary", 16f, "#24C9F5", true))
         tvTotal = UI.text(this, "", 13f)
         sum.addView(tvTotal)
-        sum.addView(UI.text(this, "Top App: soon • Hotspot: soon", 12f, "#E7EDF4"))
+        val view = UI.button(this, "View Details", "#0B2A4F")
+        view.setOnClickListener { go(AppsUsageActivity::class.java) }
+        sum.addView(view)
         root.addView(sum)
 
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -101,10 +102,10 @@ class MainActivity : AppCompatActivity() {
             val t = UI.text(this, label, 11f, if (idx == 0) "#24C9F5" else "#F4F8FC").apply { gravity = Gravity.CENTER }
             t.setOnClickListener {
                 when (idx) {
-                    1 -> go(SpeedTestActivity::class.java, "")
-                    2 -> go(LiveMonitorActivity::class.java, "")
-                    3 -> go(SoonActivity::class.java, "More")
-                    4 -> go(SoonActivity::class.java, "About")
+                    1 -> go(SpeedTestActivity::class.java)
+                    2 -> go(LiveMonitorActivity::class.java)
+                    3 -> go(MoreActivity::class.java)
+                    4 -> go(AboutActivity::class.java)
                 }
             }
             nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
@@ -122,7 +123,7 @@ class MainActivity : AppCompatActivity() {
         val tx = TrafficStats.getTotalTxBytes()
         tvStatus.text = "Network: ${UI.netType(this)}\nInternet: ${if (UI.online(this)) "Available" else "Not available"}"
         tvSpeed.text = "⬇ ${UI.fmt(rx - lastRx)}/s   ⬆ ${UI.fmt(tx - lastTx)}/s"
-        tvTotal.text = "Total Download: ${UI.fmt(rx)}   Total Upload: ${UI.fmt(tx)}  (since boot)"
+        tvTotal.text = "Total Download: ${UI.fmt(rx)}\nTotal Upload: ${UI.fmt(tx)}\n(since phone boot)"
         lastRx = rx
         lastTx = tx
         h.postDelayed({ tick() }, 1000)
