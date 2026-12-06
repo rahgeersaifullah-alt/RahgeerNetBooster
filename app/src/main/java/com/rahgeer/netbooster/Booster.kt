@@ -43,11 +43,13 @@ class BoosterService : Service() {
     @Volatile private var pinging = false
     private var running = false
     private var tickCount = 0
+    private var lastKey = ""
+    private var startedAt = 0L
 
     private val loop = object : Runnable {
         override fun run() {
             update()
-            h.postDelayed(this, 2000)
+            h.postDelayed(this, 3000)
         }
     }
 
@@ -60,6 +62,7 @@ class BoosterService : Service() {
         }
         if (!running) {
             running = true
+            startedAt = System.currentTimeMillis()
             getSharedPreferences("rnb", MODE_PRIVATE).edit().putBoolean("boost_on", true).apply()
             ensureChannel()
             val n = build("RAHGEER Booster is on", "Starting...", 0.0)
@@ -72,7 +75,7 @@ class BoosterService : Service() {
             lastTx = TrafficStats.getTotalTxBytes()
             lastT = SystemClock.elapsedRealtime()
             setupLock()
-            h.postDelayed(loop, 2000)
+            h.postDelayed(loop, 3000)
         }
         return START_STICKY
     }
@@ -123,6 +126,9 @@ class BoosterService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setShowWhen(false)
+            .setWhen(startedAt)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
@@ -168,11 +174,14 @@ class BoosterService : Service() {
         lastT = now
         tickCount++
         val keep = getSharedPreferences("rnb", MODE_PRIVATE).getBoolean("boost_keep", true)
-        val every = if (keep) 4 else 15
+        val every = if (keep) 3 else 10
         if (tickCount % every == 1) doPing()
         val pingTxt = if (lastPing < 0) "Ping --" else String.format(Locale.US, "Ping %.0f ms", lastPing)
         val title = "⬇ ${UI.fmt(down.toLong())}/s   ⬆ ${UI.fmt(up.toLong())}/s"
         val text = "$pingTxt • ${stability()} • ${UI.netType(this)}"
+        val key = "$title|$text|${String.format(Locale.US, "%.1f", down * 8 / 1e6)}"
+        if (key == lastKey) return
+        lastKey = key
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(11, build(title, text, down * 8 / 1e6))
     }
@@ -238,7 +247,7 @@ class BoosterActivity : AppCompatActivity() {
 
         fun sw(label: String, key: String) {
             val s = Switch(this)
-            s.text = label
+            s.text = UI.tr(this, label)
             s.setTextColor(Color.WHITE)
             s.isChecked = sp.getBoolean(key, true)
             s.setOnCheckedChangeListener { _, c -> sp.edit().putBoolean(key, c).apply() }
