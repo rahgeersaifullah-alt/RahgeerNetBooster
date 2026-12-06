@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity() {
             "🧹 BOOST & CLEAN" to BoostActivity::class.java,
             "🧱 APP FIREWALL" to FirewallActivity::class.java,
             "🔔 SMART ALERTS" to AlertsActivity::class.java,
+            "📄 PDF REPORT" to PdfReportActivity::class.java,
             "🧰 MORE TOOLS" to ToolsActivity::class.java
         )
         for ((n, c) in extra) {
