@@ -41,11 +41,21 @@
         <activity android:name=".FirewallActivity" android:exported="false"/>
         <activity android:name=".ToolsActivity" android:exported="false"/>
         <activity android:name=".AlertsActivity" android:exported="false"/>
+        <activity android:name=".PdfReportActivity" android:exported="false"/>
         <service android:name=".AlertJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
         <service android:name=".FirewallService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true">
             <intent-filter>
                 <action android:name="android.net.VpnService"/>
             </intent-filter>
         </service>
+        <receiver android:name=".NetWidget" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+        </receiver>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
+        </provider>
     </application>
 </manifest>
