@@ -10,5 +10,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".SpeedTestActivity" android:exported="false"/>
+        <activity android:name=".LiveMonitorActivity" android:exported="false"/>
+        <activity android:name=".WifiActivity" android:exported="false"/>
+        <activity android:name=".DnsActivity" android:exported="false"/>
+        <activity android:name=".DiagnosisActivity" android:exported="false"/>
+        <activity android:name=".SoonActivity" android:exported="false"/>
     </application>
 </manifest>
