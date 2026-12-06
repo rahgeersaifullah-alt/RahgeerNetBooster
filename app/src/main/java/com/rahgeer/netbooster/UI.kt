@@ -7,13 +7,38 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 object UI {
     fun dp(c: Context, v: Int): Int = (v * c.resources.displayMetrics.density).toInt()
+
+    fun lang(c: Context): String =
+        c.getSharedPreferences("rnb", Context.MODE_PRIVATE).getString("lang", "en") ?: "en"
+
+    fun tr(c: Context, s: String): String = if (lang(c) == "ur") Tr.t(s) else s
+
+    fun hook(root: View, c: Context) {
+        if (lang(c) != "ur") return
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.viewTreeObserver.addOnGlobalLayoutListener { walk(root) }
+    }
+
+    private fun walk(v: View) {
+        if (v is TextView && v !is EditText) {
+            val s = v.text.toString()
+            val t = Tr.t(s)
+            if (t != s) v.text = t
+        }
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+    }
 
     fun bg(c: Context, fill: String, stroke: String): GradientDrawable = GradientDrawable().apply {
         setColor(Color.parseColor(fill))
@@ -23,7 +48,7 @@ object UI {
 
     fun text(c: Context, s: String, size: Float, color: String = "#F4F8FC", bold: Boolean = false): TextView =
         TextView(c).apply {
-            text = s
+            text = tr(c, s)
             textSize = size
             setTextColor(Color.parseColor(color))
             if (bold) setTypeface(typeface, Typeface.BOLD)
@@ -38,7 +63,7 @@ object UI {
     }
 
     fun button(c: Context, label: String, color: String): Button = Button(c).apply {
-        text = label
+        text = tr(c, label)
         setTextColor(Color.WHITE)
         textSize = 13f
         isAllCaps = false
@@ -54,6 +79,7 @@ object UI {
         root.addView(text(a, title, 22f, "#24C9F5", true))
         sv.addView(root)
         a.setContentView(sv)
+        hook(sv, a)
         return root
     }
 
