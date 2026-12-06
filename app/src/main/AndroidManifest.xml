@@ -6,9 +6,11 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission"/>
-    <application android:label="RAHGEER NET BOOSTER" android:theme="@style/Theme.Rahgeer" android:supportsRtl="true">
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <application android:label="RAHGEER NET BOOSTER" android:icon="@drawable/ic_launcher_full" android:roundIcon="@drawable/ic_launcher_full" android:theme="@style/Theme.Rahgeer" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -31,5 +33,6 @@
         <activity android:name=".MoreActivity" android:exported="false"/>
         <activity android:name=".AboutActivity" android:exported="false"/>
         <activity android:name=".PhoneActivity" android:exported="false"/>
+        <activity android:name=".BoostActivity" android:exported="false"/>
     </application>
 </manifest>
