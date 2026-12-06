@@ -18,6 +18,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".SpeedTestActivity" android:exported="false"/>
+        <activity android:name=".SpeedTest2Activity" android:exported="false"/>
         <activity android:name=".LiveMonitorActivity" android:exported="false"/>
         <activity android:name=".WifiActivity" android:exported="false"/>
         <activity android:name=".DnsActivity" android:exported="false"/>
@@ -34,5 +35,14 @@
         <activity android:name=".AboutActivity" android:exported="false"/>
         <activity android:name=".PhoneActivity" android:exported="false"/>
         <activity android:name=".BoostActivity" android:exported="false"/>
+        <activity android:name=".SiteCheckActivity" android:exported="false"/>
+        <activity android:name=".DataSaverActivity" android:exported="false"/>
+        <activity android:name=".FirewallActivity" android:exported="false"/>
+        <activity android:name=".ToolsActivity" android:exported="false"/>
+        <service android:name=".FirewallService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true">
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
     </application>
 </manifest>
