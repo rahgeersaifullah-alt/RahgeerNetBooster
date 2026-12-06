@@ -22,7 +22,8 @@
         <activity android:name=".DiagnosisActivity" android:exported="false"/>
         <activity android:name=".SoonActivity" android:exported="false"/>
         <activity android:name=".AppsUsageActivity" android:exported="false"/>
-        <activity android:name=".HotspotActivity" android:exported="false"/>
+        <activity android:name=".HotspotPlusActivity" android:exported="false"/>
+        <activity-alias android:name=".HotspotActivity" android:targetActivity=".HotspotPlusActivity" android:exported="false"/>
         <activity android:name=".MobileActivity" android:exported="false"/>
         <activity android:name=".ReportsActivity" android:exported="false"/>
         <activity android:name=".SettingsActivity" android:exported="false"/>
