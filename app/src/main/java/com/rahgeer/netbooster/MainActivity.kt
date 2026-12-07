@@ -62,6 +62,12 @@ class MainActivity : AppCompatActivity() {
         slp.setMargins(0, UI.dp(this, 6), 0, 0)
         root.addView(setupBtn, slp)
 
+        val turbo = UI.button(this, "🚀 GAME TURBO (ONE TAP)", "#1BAA4B")
+        turbo.setOnClickListener { go(GameTurboActivity::class.java) }
+        val tlp = LinearLayout.LayoutParams(-1, -2)
+        tlp.setMargins(0, UI.dp(this, 6), 0, 0)
+        root.addView(turbo, tlp)
+
         val card = UI.card(this)
         tvStatus = UI.text(this, "", 16f)
         tvSpeed = UI.text(this, "", 20f, "#24C9F5", true)
