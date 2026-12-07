@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -18,6 +19,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var tvSpeed: TextView
     private lateinit var tvTotal: TextView
+    private lateinit var setupBtn: Button
     private var lastRx = 0L
     private var lastTx = 0L
 
@@ -53,6 +55,12 @@ class MainActivity : AppCompatActivity() {
             recreate()
         }
         root.addView(langBtn, LinearLayout.LayoutParams(-1, -2))
+
+        setupBtn = UI.button(this, "🔑 SETUP / PERMISSIONS", "#B36B00")
+        setupBtn.setOnClickListener { go(SetupActivity::class.java) }
+        val slp = LinearLayout.LayoutParams(-1, -2)
+        slp.setMargins(0, UI.dp(this, 6), 0, 0)
+        root.addView(setupBtn, slp)
 
         val card = UI.card(this)
         tvStatus = UI.text(this, "", 16f)
@@ -156,6 +164,17 @@ class MainActivity : AppCompatActivity() {
         lastRx = TrafficStats.getTotalRxBytes()
         lastTx = TrafficStats.getTotalTxBytes()
         tick()
+
+        val sp = getSharedPreferences("rnb", MODE_PRIVATE)
+        if (!sp.getBoolean("setup_seen", false)) {
+            sp.edit().putBoolean("setup_seen", true).putBoolean("wiz_running", true).apply()
+            go(SetupActivity::class.java)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        setupBtn.text = UI.tr(this, "🔑 SETUP / PERMISSIONS") + " (${Perm.count(this)}/${Perm.ids.size})"
     }
 
     private fun tick() {
