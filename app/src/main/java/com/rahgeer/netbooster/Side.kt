@@ -29,6 +29,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -73,11 +74,15 @@ class OverlayService : Service() {
     private val h = Handler(Looper.getMainLooper())
     private var wm: WindowManager? = null
     private var box: LinearLayout? = null
-    private var panel: LinearLayout? = null
+    private var panel: View? = null
+    private var handle: View? = null
+    private var lp: WindowManager.LayoutParams? = null
     private var pingTv: TextView? = null
     private var autoTv: TextView? = null
     private var panelOpen = false
+    private var left = false
     private var autoSec = 0
+    private val steps = listOf(0, 15, 30, 60, 300, 600, 1200, 1800, 2400, 3000, 3600)
 
     private val pingLoop = object : Runnable {
         override fun run() {
@@ -150,13 +155,36 @@ class OverlayService : Service() {
         t.setPadding(dp(10), dp(8), dp(10), dp(8))
         val g = GradientDrawable()
         g.setColor(Color.parseColor(color))
-        g.cornerRadius = dp(10).toFloat()
+        g.cornerRadius = dp(12).toFloat()
         t.background = g
         t.setOnClickListener { action(t) }
-        val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.setMargins(0, dp(3), 0, dp(3))
-        pn.addView(t, lp)
+        val p = LinearLayout.LayoutParams(-1, -2)
+        p.setMargins(0, dp(3), 0, dp(3))
+        pn.addView(t, p)
         return t
+    }
+
+    private fun arrange() {
+        val b = box ?: return
+        val pv = panel ?: return
+        val hv = handle ?: return
+        b.removeAllViews()
+        if (left) {
+            b.addView(hv, LinearLayout.LayoutParams(dp(14), dp(90)))
+            b.addView(pv, LinearLayout.LayoutParams(-2, -2))
+        } else {
+            b.addView(pv, LinearLayout.LayoutParams(-2, -2))
+            b.addView(hv, LinearLayout.LayoutParams(dp(14), dp(90)))
+        }
+    }
+
+    private fun applyPos() {
+        val l = lp ?: return
+        l.gravity = Gravity.TOP or (if (left) Gravity.START else Gravity.END)
+        l.x = 0
+        try {
+            wm?.updateViewLayout(box, l)
+        } catch (e: Exception) { }
     }
 
     @Suppress("DEPRECATION")
@@ -170,14 +198,6 @@ class OverlayService : Service() {
         val pn = LinearLayout(this)
         pn.orientation = LinearLayout.VERTICAL
         pn.setPadding(dp(8), dp(8), dp(8), dp(8))
-        val pg = GradientDrawable()
-        pg.setColor(Color.parseColor("#F0081B35"))
-        pg.cornerRadius = dp(14).toFloat()
-        pg.setStroke(dp(1), Color.parseColor("#24C9F5"))
-        pn.background = pg
-        pn.visibility = View.GONE
-        panel = pn
-
         val pt = TextView(this)
         pt.text = "Ping --"
         pt.setTextColor(Color.parseColor("#24C9F5"))
@@ -195,44 +215,96 @@ class OverlayService : Service() {
         }
         addBtn(pn, "⬆ SWIPE UP", "#0B2A4F") { swipe() }
         autoTv = addBtn(pn, "▶ AUTO: OFF", "#0B2A4F") { cycleAuto() }
+        addBtn(pn, "📱 RAHGEER", "#087BCE") { open(packageName) }
         addBtn(pn, "WhatsApp", "#0B2A4F") { open("com.whatsapp") }
         addBtn(pn, "Facebook", "#0B2A4F") { open("com.facebook.katana") }
         addBtn(pn, "Instagram", "#0B2A4F") { open("com.instagram.android") }
         addBtn(pn, "YouTube", "#0B2A4F") { open("com.google.android.youtube") }
+        addBtn(pn, "🌐 Chrome", "#0B2A4F") { open("com.android.chrome") }
+        addBtn(pn, "⚙ Settings", "#0B2A4F") {
+            val i = Intent(Settings.ACTION_SETTINGS)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+            setOpen(false)
+        }
         addBtn(pn, "✖ CLOSE", "#B3261E") { shutdown() }
 
-        val handle = View(this)
-        val hg = GradientDrawable()
-        hg.setColor(Color.parseColor("#AA24C9F5"))
-        hg.cornerRadius = dp(6).toFloat()
-        handle.background = hg
-        var downX = 0f
-        handle.setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_DOWN) {
-                downX = e.rawX
-            } else if (e.action == MotionEvent.ACTION_UP) {
-                val dx = e.rawX - downX
-                if (Math.abs(dx) < dp(8)) setOpen(!panelOpen)
-                else if (dx < -dp(20)) setOpen(true)
-                else if (dx > dp(20)) setOpen(false)
-            }
-            true
-        }
-        b.addView(pn, LinearLayout.LayoutParams(-2, -2))
-        b.addView(handle, LinearLayout.LayoutParams(dp(12), dp(90)))
+        val sc = ScrollView(this)
+        sc.addView(pn)
+        val pg = GradientDrawable()
+        pg.setColor(Color.parseColor("#F0081B35"))
+        pg.cornerRadius = dp(16).toFloat()
+        pg.setStroke(dp(1), Color.parseColor("#24C9F5"))
+        sc.background = pg
+        sc.visibility = View.GONE
+        panel = sc
 
+        val hv = View(this)
+        val hg = GradientDrawable()
+        hg.setColor(Color.parseColor("#CC24C9F5"))
+        hg.cornerRadius = dp(7).toFloat()
+        hv.background = hg
+        handle = hv
+
+        val dm = resources.displayMetrics
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val lp = WindowManager.LayoutParams(
+        val l = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
-        lp.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        left = getSharedPreferences("rnb", MODE_PRIVATE).getBoolean("side_left", false)
+        l.gravity = Gravity.TOP or (if (left) Gravity.START else Gravity.END)
+        l.x = 0
+        l.y = getSharedPreferences("rnb", MODE_PRIVATE).getInt("side_y", dm.heightPixels / 3)
+        lp = l
+
+        var downX = 0f
+        var downY = 0f
+        var startY = 0
+        var moved = false
+        hv.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    startY = l.y
+                    moved = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true
+                    if (moved) {
+                        l.y = (startY + dy).toInt().coerceIn(0, dm.heightPixels - dp(120))
+                        val nowLeft = e.rawX < dm.widthPixels / 2f
+                        if (nowLeft != left) {
+                            left = nowLeft
+                            arrange()
+                            l.gravity = Gravity.TOP or (if (left) Gravity.START else Gravity.END)
+                            downX = e.rawX
+                            downY = e.rawY
+                            startY = l.y
+                        }
+                        try { w.updateViewLayout(b, l) } catch (ex: Exception) { }
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        setOpen(!panelOpen)
+                    } else {
+                        getSharedPreferences("rnb", MODE_PRIVATE).edit().putInt("side_y", l.y).putBoolean("side_left", left).apply()
+                    }
+                }
+            }
+            true
+        }
+        box = b
+        arrange()
         try {
-            w.addView(b, lp)
-            box = b
+            w.addView(b, l)
             getSharedPreferences("rnb", MODE_PRIVATE).edit().putBoolean("side_on", true).apply()
             h.postDelayed(pingLoop, 2000)
         } catch (e: Exception) {
@@ -244,6 +316,12 @@ class OverlayService : Service() {
     private fun setOpen(o: Boolean) {
         panelOpen = o
         panel?.visibility = if (o) View.VISIBLE else View.GONE
+        val l = lp
+        if (l != null) {
+            val maxH = (resources.displayMetrics.heightPixels * 0.8f).toInt()
+            panel?.layoutParams = LinearLayout.LayoutParams(-2, if (o) maxH.coerceAtMost(dp(560)) else -2)
+        }
+        try { wm?.updateViewLayout(box, lp) } catch (e: Exception) { }
     }
 
     private fun free(am: ActivityManager): Long {
@@ -275,15 +353,12 @@ class OverlayService : Service() {
         }
     }
 
+    private fun label(s: Int): String = if (s == 0) "OFF" else if (s < 60) "${s}s" else "${s / 60} min"
+
     private fun cycleAuto() {
-        autoSec = when (autoSec) {
-            0 -> 15
-            15 -> 30
-            30 -> 45
-            45 -> 60
-            else -> 0
-        }
-        autoTv?.text = if (autoSec == 0) "▶ AUTO: OFF" else "⏸ AUTO: ${autoSec}s"
+        val i = steps.indexOf(autoSec)
+        autoSec = steps[(i + 1) % steps.size]
+        autoTv?.text = if (autoSec == 0) "▶ AUTO: OFF" else "⏸ AUTO: ${label(autoSec)}"
         h.removeCallbacks(autoLoop)
         if (autoSec > 0) {
             if (SwipeService.inst == null) {
@@ -343,7 +418,7 @@ class SideActivity : AppCompatActivity() {
         val p = UI.page(this, "Side Panel")
         val canDraw = Settings.canDrawOverlays(this)
         val swipeOn = SwipeService.inst != null
-        p.addView(UI.text(this, "A thin bar appears on the right edge of the screen over any app. Slide it left (or tap it) to open Boost, ping, quick app buttons and reel swipe.", 13f, "#E7EDF4"))
+        p.addView(UI.text(this, "A thin bar stays over any app. Drag it up or down, and drop it on the left or right edge. Tap it to open Boost, ping, quick apps and reel swipe. AUTO time: 15s, 30s, 1, 5, 10, 20, 30, 40, 50, 60 min.", 13f, "#E7EDF4"))
         p.addView(UI.text(this, "Draw over apps: ${if (canDraw) "ON" else "OFF"}\nReel swipe (Accessibility): ${if (swipeOn) "ON" else "OFF"}", 15f, "#24C9F5", true))
 
         val b1 = UI.button(this, "1. ALLOW DRAW OVER APPS", "#087BCE")
@@ -368,7 +443,7 @@ class SideActivity : AppCompatActivity() {
         p.addView(b2)
         p.addView(b3)
         p.addView(b4)
-        p.addView(UI.text(this, "Step 3: in Accessibility settings open Downloaded apps (or Installed apps), choose RAHGEER Swipe and turn it on. Android shows a warning; this service only performs the upward swipe you ask for and does not read your screen.", 12f, "#E7EDF4"))
-        p.addView(UI.text(this, "AUTO swipes up every 15/30/45/60 seconds. The app cannot know when a reel ends, so pick a time near your reel length.", 12f, "#E7EDF4"))
+        p.addView(UI.text(this, "Step 3: in Accessibility settings open Downloaded apps (or Installed apps), choose RAHGEER Swipe and turn it on. This service only performs the upward swipe you ask for and does not read your screen.", 12f, "#E7EDF4"))
+        p.addView(UI.text(this, "The app cannot know when a reel ends, so pick a time near your reel length.", 12f, "#E7EDF4"))
     }
 }
