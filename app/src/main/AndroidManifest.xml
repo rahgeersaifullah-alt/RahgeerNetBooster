@@ -47,6 +47,7 @@
         <activity android:name=".AlertsActivity" android:exported="false"/>
         <activity android:name=".PdfReportActivity" android:exported="false"/>
         <activity android:name=".BoosterActivity" android:exported="false"/>
+        <activity android:name=".GameActivity" android:exported="false"/>
         <service android:name=".AlertJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
         <service android:name=".BoosterService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="network_speed_monitor"/>
