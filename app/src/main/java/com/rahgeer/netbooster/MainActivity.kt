@@ -126,6 +126,7 @@ class MainActivity : AppCompatActivity() {
             "🪟 SIDE PANEL (BOOST / APPS)" to SideActivity::class.java,
             "⚡ BOOSTER (ALWAYS ON)" to BoosterActivity::class.java,
             "📊 FLOATING SPEED METER" to FloatMeterActivity::class.java,
+            "📈 APP REPORT (7 DAYS)" to AppReportActivity::class.java,
             "🕒 BEST TIME TO USE NET" to BestTimeActivity::class.java,
             "🌍 NETWORK INFO" to NetInfoActivity::class.java,
             "📡 PING TOOL" to PingToolActivity::class.java,
