@@ -45,6 +45,10 @@ class BoosterService : Service() {
     private var tickCount = 0
     private var lastKey = ""
     private var startedAt = 0L
+    private var offTicks = 0
+    private var wasOffline = false
+    private var slowTicks = 0
+    private var slowNotified = false
 
     private val loop = object : Runnable {
         override fun run() {
@@ -98,6 +102,7 @@ class BoosterService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel("rnb_boost", "Booster", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel("rnb_drop", "Connection alerts", NotificationManager.IMPORTANCE_HIGH))
         }
     }
 
@@ -131,6 +136,40 @@ class BoosterService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
+    }
+
+    private fun alert(id: Int, title: String, text: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val n = NotificationCompat.Builder(this, "rnb_drop")
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(id, n)
+    }
+
+    private fun checkDrop() {
+        if (!getSharedPreferences("rnb", MODE_PRIVATE).getBoolean("al_drop", true)) return
+        if (!UI.online(this)) {
+            offTicks++
+            if (offTicks >= 2 && !wasOffline) {
+                wasOffline = true
+                alert(21, "Internet disconnected", "Your connection dropped. Check Wi-Fi or mobile data.")
+            }
+        } else {
+            if (wasOffline) {
+                wasOffline = false
+                alert(21, "Internet is back", "Connection restored.")
+            }
+            offTicks = 0
+            if (lastPing > 400) slowTicks++ else slowTicks = 0
+            if (slowTicks >= 4 && !slowNotified) {
+                slowNotified = true
+                alert(22, "Connection very slow", "Ping is very high. Move closer to the router or tower.")
+            }
+            if (slowTicks == 0) slowNotified = false
+        }
     }
 
     private fun doPing() {
@@ -176,6 +215,7 @@ class BoosterService : Service() {
         val keep = getSharedPreferences("rnb", MODE_PRIVATE).getBoolean("boost_keep", true)
         val every = if (keep) 3 else 10
         if (tickCount % every == 1) doPing()
+        checkDrop()
         val pingTxt = if (lastPing < 0) "Ping --" else String.format(Locale.US, "Ping %.0f ms", lastPing)
         val title = "⬇ ${UI.fmt(down.toLong())}/s   ⬆ ${UI.fmt(up.toLong())}/s"
         val text = "$pingTxt • ${stability()} • ${UI.netType(this)}"
@@ -255,6 +295,7 @@ class BoosterActivity : AppCompatActivity() {
         }
         sw("Keep connection active (small pings)", "boost_keep")
         sw("Wi-Fi low-latency lock", "boost_lock")
+        sw("Alert when internet drops or is very slow", "al_drop")
         p.addView(UI.text(this, "After changing a switch, turn the booster off and on.", 12f, "#E7EDF4"))
 
         val bat = UI.button(this, "ALLOW TO RUN IN BACKGROUND", "#087BCE")
