@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val extra = listOf<Pair<String, Class<*>>>(
+            "🎮 GAME MODE (PING)" to GameActivity::class.java,
             "⚡ BOOSTER (ALWAYS ON)" to BoosterActivity::class.java,
             "📱 PHONE HEALTH & TESTS" to PhoneActivity::class.java,
             "🧹 BOOST & CLEAN" to BoostActivity::class.java,
@@ -116,7 +117,8 @@ class MainActivity : AppCompatActivity() {
             "🧰 MORE TOOLS" to ToolsActivity::class.java
         )
         for ((n, c) in extra) {
-            val bt = UI.button(this, n, if (c == BoosterActivity::class.java) "#1BAA4B" else "#087BCE")
+            val green = c == BoosterActivity::class.java || c == GameActivity::class.java
+            val bt = UI.button(this, n, if (green) "#1BAA4B" else "#087BCE")
             bt.setOnClickListener { go(c) }
             val lp = LinearLayout.LayoutParams(-1, -2)
             lp.setMargins(0, UI.dp(this, 6), 0, 0)
