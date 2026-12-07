@@ -29,7 +29,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val sv = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#081B35")) }
+        val sv = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#061426")) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 40), UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 12))
@@ -107,7 +107,7 @@ class MainActivity : AppCompatActivity() {
                 val cell = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    background = UI.bg(this@MainActivity, "#0B2A4F", "#087BCE")
+                    background = UI.bg(this@MainActivity, "#0E3260", "#087BCE")
                     setPadding(0, UI.dp(this@MainActivity, 10), 0, UI.dp(this@MainActivity, 10))
                 }
                 cell.addView(UI.text(this, item.first, 22f).apply { gravity = Gravity.CENTER })
@@ -124,6 +124,10 @@ class MainActivity : AppCompatActivity() {
             "🎮 GAME MODE (PING)" to GameActivity::class.java,
             "🪟 SIDE PANEL (BOOST / APPS)" to SideActivity::class.java,
             "⚡ BOOSTER (ALWAYS ON)" to BoosterActivity::class.java,
+            "📊 FLOATING SPEED METER" to FloatMeterActivity::class.java,
+            "🌍 NETWORK INFO" to NetInfoActivity::class.java,
+            "📡 PING TOOL" to PingToolActivity::class.java,
+            "📶 WI-FI SCANNER" to WifiScanActivity::class.java,
             "📱 PHONE HEALTH & TESTS" to PhoneActivity::class.java,
             "🧹 BOOST & CLEAN" to BoostActivity::class.java,
             "🧱 APP FIREWALL" to FirewallActivity::class.java,
