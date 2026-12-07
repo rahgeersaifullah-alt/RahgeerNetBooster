@@ -40,11 +40,16 @@ object UI {
         }
     }
 
-    fun bg(c: Context, fill: String, stroke: String): GradientDrawable = GradientDrawable().apply {
-        setColor(Color.parseColor(fill))
-        setStroke(dp(c, 1), Color.parseColor(stroke))
-        cornerRadius = dp(c, 16).toFloat()
+    private fun darker(hex: String): Int {
+        val c = Color.parseColor(hex)
+        return Color.rgb((Color.red(c) * 0.72f).toInt(), (Color.green(c) * 0.72f).toInt(), (Color.blue(c) * 0.72f).toInt())
     }
+
+    fun bg(c: Context, fill: String, stroke: String): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor(fill), darker(fill))).apply {
+            setStroke(dp(c, 1), Color.parseColor(stroke))
+            cornerRadius = dp(c, 18).toFloat()
+        }
 
     fun text(c: Context, s: String, size: Float, color: String = "#F4F8FC", bold: Boolean = false): TextView =
         TextView(c).apply {
@@ -57,26 +62,29 @@ object UI {
 
     fun card(c: Context): LinearLayout = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
-        background = bg(c, "#0B2A4F", "#087BCE")
-        setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(c, 6), 0, dp(c, 6)) }
+        background = bg(c, "#0E3260", "#087BCE")
+        setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12))
+        elevation = dp(c, 4).toFloat()
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(c, 8), 0, dp(c, 8)) }
     }
 
     fun button(c: Context, label: String, color: String): Button = Button(c).apply {
         text = tr(c, label)
         setTextColor(Color.WHITE)
-        textSize = 13f
+        textSize = 14f
+        setTypeface(typeface, Typeface.BOLD)
         isAllCaps = false
+        elevation = dp(c, 3).toFloat()
         background = bg(c, color, "#24C9F5")
     }
 
     fun page(a: Activity, title: String): LinearLayout {
-        val sv = ScrollView(a).apply { setBackgroundColor(Color.parseColor("#081B35")) }
+        val sv = ScrollView(a).apply { setBackgroundColor(Color.parseColor("#061426")) }
         val root = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(a, 16), dp(a, 40), dp(a, 16), dp(a, 16))
         }
-        root.addView(text(a, title, 22f, "#24C9F5", true))
+        root.addView(text(a, title, 24f, "#24C9F5", true))
         sv.addView(root)
         a.setContentView(sv)
         hook(sv, a)
