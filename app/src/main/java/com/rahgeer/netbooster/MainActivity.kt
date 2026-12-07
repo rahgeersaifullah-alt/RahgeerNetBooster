@@ -27,6 +27,30 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, cls))
     }
 
+    private fun section(root: LinearLayout, title: String, list: List<Pair<String, Class<*>>>, green: Set<Class<*>>) {
+        root.addView(UI.text(this, title, 15f, "#24C9F5", true).apply { setPadding(UI.dp(this@MainActivity, 4), UI.dp(this@MainActivity, 14), 0, UI.dp(this@MainActivity, 2)) })
+        var i = 0
+        while (i < list.size) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (k in 0..1) {
+                if (i + k < list.size) {
+                    val item = list[i + k]
+                    val bt = UI.button(this, item.first, if (green.contains(item.second)) "#1BAA4B" else "#087BCE")
+                    bt.textSize = 12f
+                    bt.minHeight = UI.dp(this, 56)
+                    bt.setOnClickListener { go(item.second) }
+                    val lp = LinearLayout.LayoutParams(0, -2, 1f)
+                    lp.setMargins(UI.dp(this, 3), UI.dp(this, 3), UI.dp(this, 3), UI.dp(this, 3))
+                    row.addView(bt, lp)
+                } else {
+                    row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                }
+            }
+            root.addView(row)
+            i += 2
+        }
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val sv = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#061426")) }
@@ -48,29 +72,31 @@ class MainActivity : AppCompatActivity() {
         head.addView(titles)
         root.addView(head)
 
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val langBtn = UI.button(this, if (UI.lang(this) == "ur") "🌐 English" else "🌐 اردو", "#0B2A4F")
         langBtn.setOnClickListener {
             val sp = getSharedPreferences("rnb", MODE_PRIVATE)
             sp.edit().putString("lang", if (UI.lang(this) == "ur") "en" else "ur").apply()
             recreate()
         }
-        root.addView(langBtn, LinearLayout.LayoutParams(-1, -2))
-
         setupBtn = UI.button(this, "🔑 SETUP / PERMISSIONS", "#B36B00")
+        setupBtn.textSize = 12f
         setupBtn.setOnClickListener { go(SetupActivity::class.java) }
-        val slp = LinearLayout.LayoutParams(-1, -2)
-        slp.setMargins(0, UI.dp(this, 6), 0, 0)
-        root.addView(setupBtn, slp)
+        val l1 = LinearLayout.LayoutParams(0, -2, 1f)
+        l1.setMargins(0, 0, UI.dp(this, 4), 0)
+        top.addView(langBtn, l1)
+        top.addView(setupBtn, LinearLayout.LayoutParams(0, -2, 2f))
+        root.addView(top)
 
         val turbo = UI.button(this, "🚀 GAME TURBO (ONE TAP)", "#1BAA4B")
         turbo.setOnClickListener { go(GameTurboActivity::class.java) }
-        val tlp = LinearLayout.LayoutParams(-1, -2)
+        val tlp = LinearLayout.LayoutParams(-1, UI.dp(this, 60))
         tlp.setMargins(0, UI.dp(this, 6), 0, 0)
         root.addView(turbo, tlp)
 
         val card = UI.card(this)
         tvStatus = UI.text(this, "", 16f)
-        tvSpeed = UI.text(this, "", 20f, "#24C9F5", true)
+        tvSpeed = UI.text(this, "", 22f, "#24C9F5", true)
         card.addView(tvStatus)
         card.addView(tvSpeed)
         card.addView(UI.text(this, "Ping / Jitter: run Speed Test", 13f, "#E7EDF4"))
@@ -81,7 +107,9 @@ class MainActivity : AppCompatActivity() {
         val b2 = UI.button(this, "SMART OPTIMIZE", "#1BAA4B")
         b1.setOnClickListener { go(SpeedTest2Activity::class.java) }
         b2.setOnClickListener { go(SmartOptimizeActivity::class.java) }
-        row.addView(b1, LinearLayout.LayoutParams(0, -2, 1f))
+        val lp1 = LinearLayout.LayoutParams(0, -2, 1f)
+        lp1.setMargins(0, 0, UI.dp(this, 4), 0)
+        row.addView(b1, lp1)
         row.addView(b2, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(row)
 
@@ -108,9 +136,10 @@ class MainActivity : AppCompatActivity() {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     background = UI.bg(this@MainActivity, "#0E3260", "#087BCE")
-                    setPadding(0, UI.dp(this@MainActivity, 10), 0, UI.dp(this@MainActivity, 10))
+                    elevation = UI.dp(this@MainActivity, 3).toFloat()
+                    setPadding(0, UI.dp(this@MainActivity, 12), 0, UI.dp(this@MainActivity, 12))
                 }
-                cell.addView(UI.text(this, item.first, 22f).apply { gravity = Gravity.CENTER })
+                cell.addView(UI.text(this, item.first, 24f).apply { gravity = Gravity.CENTER })
                 cell.addView(UI.text(this, item.second, 10f).apply { gravity = Gravity.CENTER })
                 cell.setOnClickListener { go(item.third) }
                 val lp = LinearLayout.LayoutParams(0, -2, 1f)
@@ -120,33 +149,33 @@ class MainActivity : AppCompatActivity() {
             root.addView(line)
         }
 
-        val extra = listOf<Pair<String, Class<*>>>(
+        val green = setOf<Class<*>>(BoosterActivity::class.java, GameActivity::class.java, SideActivity::class.java, WatchActivity::class.java)
+        section(root, "Game & Boost", listOf(
             "🎮 GAME MODE (PING)" to GameActivity::class.java,
-            "👁 SMART WATCH (AUTO GAME + LOG)" to WatchActivity::class.java,
-            "🪟 SIDE PANEL (BOOST / APPS)" to SideActivity::class.java,
+            "👁 SMART WATCH" to WatchActivity::class.java,
+            "🪟 SIDE PANEL" to SideActivity::class.java,
             "⚡ BOOSTER (ALWAYS ON)" to BoosterActivity::class.java,
-            "📊 FLOATING SPEED METER" to FloatMeterActivity::class.java,
-            "📈 APP REPORT (7 DAYS)" to AppReportActivity::class.java,
-            "🕒 BEST TIME TO USE NET" to BestTimeActivity::class.java,
+            "📊 FLOATING SPEED METER" to FloatMeterActivity::class.java
+        ), green)
+        section(root, "Network Tools", listOf(
             "🌍 NETWORK INFO" to NetInfoActivity::class.java,
             "📡 PING TOOL" to PingToolActivity::class.java,
             "📶 WI-FI SCANNER" to WifiScanActivity::class.java,
+            "🕒 BEST TIME" to BestTimeActivity::class.java,
+            "📈 APP REPORT (7 DAYS)" to AppReportActivity::class.java
+        ), green)
+        section(root, "Phone", listOf(
+            "🔋 BATTERY" to BatteryActivity::class.java,
+            "⏰ NET & HOTSPOT TIMER" to ScheduleActivity::class.java,
             "📱 PHONE HEALTH & TESTS" to PhoneActivity::class.java,
-            "🧹 BOOST & CLEAN" to BoostActivity::class.java,
+            "🧹 BOOST & CLEAN" to BoostActivity::class.java
+        ), green)
+        section(root, "More", listOf(
             "🧱 APP FIREWALL" to FirewallActivity::class.java,
             "🔔 SMART ALERTS" to AlertsActivity::class.java,
             "📄 PDF REPORT" to PdfReportActivity::class.java,
             "🧰 MORE TOOLS" to ToolsActivity::class.java
-        )
-        for ((n, c) in extra) {
-            val green = c == BoosterActivity::class.java || c == GameActivity::class.java ||
-                c == SideActivity::class.java || c == WatchActivity::class.java
-            val bt = UI.button(this, n, if (green) "#1BAA4B" else "#087BCE")
-            bt.setOnClickListener { go(c) }
-            val lp = LinearLayout.LayoutParams(-1, -2)
-            lp.setMargins(0, UI.dp(this, 6), 0, 0)
-            root.addView(bt, lp)
-        }
+        ), green)
 
         val sum = UI.card(this)
         sum.addView(UI.text(this, "Network Summary", 16f, "#24C9F5", true))
