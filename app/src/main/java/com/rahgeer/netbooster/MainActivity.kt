@@ -27,28 +27,16 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, cls))
     }
 
-    private fun section(root: LinearLayout, title: String, list: List<Pair<String, Class<*>>>, green: Set<Class<*>>) {
-        root.addView(UI.text(this, title, 15f, "#24C9F5", true).apply { setPadding(UI.dp(this@MainActivity, 4), UI.dp(this@MainActivity, 14), 0, UI.dp(this@MainActivity, 2)) })
-        var i = 0
-        while (i < list.size) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (k in 0..1) {
-                if (i + k < list.size) {
-                    val item = list[i + k]
-                    val bt = UI.button(this, item.first, if (green.contains(item.second)) "#1BAA4B" else "#087BCE")
-                    bt.textSize = 12f
-                    bt.minHeight = UI.dp(this, 56)
-                    bt.setOnClickListener { go(item.second) }
-                    val lp = LinearLayout.LayoutParams(0, -2, 1f)
-                    lp.setMargins(UI.dp(this, 3), UI.dp(this, 3), UI.dp(this, 3), UI.dp(this, 3))
-                    row.addView(bt, lp)
-                } else {
-                    row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
-                }
-            }
-            root.addView(row)
-            i += 2
-        }
+    private fun tile(emoji: String, title: String, sub: String, color: String, cls: Class<*>): LinearLayout {
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = UI.bg(this, color, "#24C9F5")
+        c.elevation = UI.dp(this, 3).toFloat()
+        c.setPadding(UI.dp(this, 14), UI.dp(this, 12), UI.dp(this, 14), UI.dp(this, 12))
+        c.addView(UI.text(this, "$emoji  $title", 14f, "#FFFFFF", true))
+        c.addView(UI.text(this, sub, 11f, "#DCE9F7"))
+        c.setOnClickListener { go(cls) }
+        return c
     }
 
     override fun onCreate(b: Bundle?) {
@@ -56,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         val sv = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#061426")) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 40), UI.dp(this@MainActivity, 12), UI.dp(this@MainActivity, 12))
+            setPadding(UI.dp(this@MainActivity, 14), UI.dp(this@MainActivity, 40), UI.dp(this@MainActivity, 14), UI.dp(this@MainActivity, 14))
         }
         sv.addView(root)
 
@@ -65,15 +53,16 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val logo = ImageView(this).apply { setImageResource(R.drawable.ic_logo) }
-        head.addView(logo, LinearLayout.LayoutParams(UI.dp(this, 64), UI.dp(this, 64)))
+        head.addView(logo, LinearLayout.LayoutParams(UI.dp(this, 60), UI.dp(this, 60)))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(UI.text(this, "RAHGEER NET BOOSTER", 22f, "#24C9F5", true))
+        titles.addView(UI.text(this, "RAHGEER NET BOOSTER", 21f, "#24C9F5", true))
         titles.addView(UI.text(this, "SMART NETWORK • BETTER SPEED • STRONGER CONNECTION", 9f))
         head.addView(titles)
         root.addView(head)
 
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val langBtn = UI.button(this, if (UI.lang(this) == "ur") "🌐 English" else "🌐 اردو", "#0B2A4F")
+        langBtn.textSize = 12f
         langBtn.setOnClickListener {
             val sp = getSharedPreferences("rnb", MODE_PRIVATE)
             sp.edit().putString("lang", if (UI.lang(this) == "ur") "en" else "ur").apply()
@@ -83,23 +72,17 @@ class MainActivity : AppCompatActivity() {
         setupBtn.textSize = 12f
         setupBtn.setOnClickListener { go(SetupActivity::class.java) }
         val l1 = LinearLayout.LayoutParams(0, -2, 1f)
-        l1.setMargins(0, 0, UI.dp(this, 4), 0)
+        l1.setMargins(0, 0, UI.dp(this, 6), 0)
         top.addView(langBtn, l1)
         top.addView(setupBtn, LinearLayout.LayoutParams(0, -2, 2f))
         root.addView(top)
 
-        val turbo = UI.button(this, "🚀 GAME TURBO (ONE TAP)", "#1BAA4B")
-        turbo.setOnClickListener { go(GameTurboActivity::class.java) }
-        val tlp = LinearLayout.LayoutParams(-1, UI.dp(this, 60))
-        tlp.setMargins(0, UI.dp(this, 6), 0, 0)
-        root.addView(turbo, tlp)
-
         val card = UI.card(this)
-        tvStatus = UI.text(this, "", 16f)
+        tvStatus = UI.text(this, "", 15f)
         tvSpeed = UI.text(this, "", 22f, "#24C9F5", true)
         card.addView(tvStatus)
         card.addView(tvSpeed)
-        card.addView(UI.text(this, "Ping / Jitter: run Speed Test", 13f, "#E7EDF4"))
+        card.addView(UI.text(this, "Ping / Jitter: run Speed Test", 12f, "#E7EDF4"))
         root.addView(card)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -108,7 +91,7 @@ class MainActivity : AppCompatActivity() {
         b1.setOnClickListener { go(SpeedTest2Activity::class.java) }
         b2.setOnClickListener { go(SmartOptimizeActivity::class.java) }
         val lp1 = LinearLayout.LayoutParams(0, -2, 1f)
-        lp1.setMargins(0, 0, UI.dp(this, 4), 0)
+        lp1.setMargins(0, 0, UI.dp(this, 6), 0)
         row.addView(b1, lp1)
         row.addView(b2, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(row)
@@ -128,7 +111,7 @@ class MainActivity : AppCompatActivity() {
         for (r in 0..1) {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, UI.dp(this@MainActivity, 6), 0, 0)
+                setPadding(0, UI.dp(this@MainActivity, 8), 0, 0)
             }
             for (k in 0..4) {
                 val item = items[r * 5 + k]
@@ -149,34 +132,29 @@ class MainActivity : AppCompatActivity() {
             root.addView(line)
         }
 
-        val green = setOf<Class<*>>(BoosterActivity::class.java, GameActivity::class.java, SideActivity::class.java, WatchActivity::class.java)
-        section(root, "Game & Boost", listOf(
-            "🎮 GAME MODE (PING)" to GameActivity::class.java,
-            "👁 SMART WATCH" to WatchActivity::class.java,
-            "🪟 SIDE PANEL" to SideActivity::class.java,
-            "⚡ BOOSTER (ALWAYS ON)" to BoosterActivity::class.java,
-            "📊 FLOATING SPEED METER" to FloatMeterActivity::class.java
-        ), green)
-        section(root, "Network Tools", listOf(
-            "🌍 NETWORK INFO" to NetInfoActivity::class.java,
-            "📡 PING TOOL" to PingToolActivity::class.java,
-            "📶 WI-FI SCANNER" to WifiScanActivity::class.java,
-            "🕒 BEST TIME" to BestTimeActivity::class.java,
-            "📈 APP REPORT (7 DAYS)" to AppReportActivity::class.java
-        ), green)
-        section(root, "Phone", listOf(
-            "🔋 BATTERY" to BatteryActivity::class.java,
-            "⏰ NET & HOTSPOT TIMER" to ScheduleActivity::class.java,
-            "🤖 AUTO TOGGLE (NET / HOTSPOT)" to AutoActivity::class.java,
-            "📱 PHONE HEALTH & TESTS" to PhoneActivity::class.java,
-            "🧹 BOOST & CLEAN" to BoostActivity::class.java
-        ), green)
-        section(root, "More", listOf(
-            "🧱 APP FIREWALL" to FirewallActivity::class.java,
-            "🔔 SMART ALERTS" to AlertsActivity::class.java,
-            "📄 PDF REPORT" to PdfReportActivity::class.java,
-            "🧰 MORE TOOLS" to ToolsActivity::class.java
-        ), green)
+        root.addView(UI.text(this, "Quick Tools", 15f, "#24C9F5", true).apply {
+            setPadding(UI.dp(this@MainActivity, 4), UI.dp(this@MainActivity, 16), 0, UI.dp(this@MainActivity, 4))
+        })
+        val q1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val q2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val m = UI.dp(this, 4)
+        fun add(rw: LinearLayout, t: LinearLayout) {
+            val p = LinearLayout.LayoutParams(0, -2, 1f)
+            p.setMargins(m, m, m, m)
+            rw.addView(t, p)
+        }
+        add(q1, tile("🚀", "Game Turbo", "One tap boost", "#1BAA4B", GameTurboActivity::class.java))
+        add(q1, tile("⚡", "Booster", "Always on, live speed", "#0E7A5F", BoosterActivity::class.java))
+        add(q2, tile("🤖", "Auto Toggle", "Net / hotspot timer", "#087BCE", AutoActivity::class.java))
+        add(q2, tile("🔋", "Battery", "Charge and health", "#5B6FD8", BatteryActivity::class.java))
+        root.addView(q1)
+        root.addView(q2)
+
+        val all = UI.button(this, "🧰 ALL TOOLS", "#0B2A4F")
+        all.setOnClickListener { go(AllToolsActivity::class.java) }
+        val alp = LinearLayout.LayoutParams(-1, UI.dp(this, 54))
+        alp.setMargins(m, UI.dp(this, 8), m, 0)
+        root.addView(all, alp)
 
         val sum = UI.card(this)
         sum.addView(UI.text(this, "Network Summary", 16f, "#24C9F5", true))
@@ -195,7 +173,7 @@ class MainActivity : AppCompatActivity() {
                 when (idx) {
                     1 -> go(SpeedTest2Activity::class.java)
                     2 -> go(LiveMonitorActivity::class.java)
-                    3 -> go(ToolsActivity::class.java)
+                    3 -> go(AllToolsActivity::class.java)
                     4 -> go(AboutActivity::class.java)
                 }
             }
