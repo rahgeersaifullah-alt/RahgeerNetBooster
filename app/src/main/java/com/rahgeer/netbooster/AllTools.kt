@@ -43,7 +43,8 @@ class AllToolsActivity : AppCompatActivity() {
             "👁 SMART WATCH" to WatchActivity::class.java,
             "🪟 SIDE PANEL" to SideActivity::class.java,
             "⚡ BOOSTER (ALWAYS ON)" to BoosterActivity::class.java,
-            "📊 FLOATING SPEED METER" to FloatMeterActivity::class.java
+            "📊 FLOATING SPEED METER" to FloatMeterActivity::class.java,
+            "👆 AUTO CLICKER" to ClickerActivity::class.java
         ))
         section(p, "Network Tools", listOf(
             "🌍 NETWORK INFO" to NetInfoActivity::class.java,
@@ -51,7 +52,8 @@ class AllToolsActivity : AppCompatActivity() {
             "📶 WI-FI SCANNER" to WifiScanActivity::class.java,
             "🔎 SITE CHECK" to SiteCheckActivity::class.java,
             "🕒 BEST TIME" to BestTimeActivity::class.java,
-            "📈 APP REPORT (7 DAYS)" to AppReportActivity::class.java
+            "📈 APP REPORT (7 DAYS)" to AppReportActivity::class.java,
+            "🧬 DNS AUTO-APPLY" to DnsApplyActivity::class.java
         ))
         section(p, "Data & Control", listOf(
             "🧱 APP FIREWALL" to FirewallActivity::class.java,
