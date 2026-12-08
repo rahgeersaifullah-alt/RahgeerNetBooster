@@ -137,6 +137,7 @@ class MainActivity : AppCompatActivity() {
         })
         val q1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val q2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val q3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val m = UI.dp(this, 4)
         fun add(rw: LinearLayout, t: LinearLayout) {
             val p = LinearLayout.LayoutParams(0, -2, 1f)
@@ -147,8 +148,11 @@ class MainActivity : AppCompatActivity() {
         add(q1, tile("⚡", "Booster", "Always on, live speed", "#0E7A5F", BoosterActivity::class.java))
         add(q2, tile("🤖", "Auto Toggle", "Net / hotspot timer", "#087BCE", AutoActivity::class.java))
         add(q2, tile("🔋", "Battery", "Charge and health", "#5B6FD8", BatteryActivity::class.java))
+        add(q3, tile("👆", "Auto Clicker", "Tap and swipe, offline", "#C0602A", ClickerActivity::class.java))
+        add(q3, tile("🪟", "Side Panel", "Boost, apps, clicker", "#0E7A5F", SideActivity::class.java))
         root.addView(q1)
         root.addView(q2)
+        root.addView(q3)
 
         val all = UI.button(this, "🧰 ALL TOOLS", "#0B2A4F")
         all.setOnClickListener { go(AllToolsActivity::class.java) }
