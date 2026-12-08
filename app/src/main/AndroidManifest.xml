@@ -67,12 +67,16 @@
         <activity android:name=".BatteryActivity" android:exported="false"/>
         <activity android:name=".AutoActivity" android:exported="false"/>
         <activity android:name=".AllToolsActivity" android:exported="false"/>
+        <activity android:name=".ClickerActivity" android:exported="false"/>
         <service android:name=".AlertJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
         <service android:name=".BoosterService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="network_speed_monitor"/>
         </service>
         <service android:name=".OverlayService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="floating_side_panel"/>
+        </service>
+        <service android:name=".ClickerService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="auto_clicker_overlay"/>
         </service>
         <service android:name=".FloatMeterService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="floating_speed_meter"/>
