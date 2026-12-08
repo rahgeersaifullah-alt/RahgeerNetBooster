@@ -178,15 +178,6 @@ class OverlayService : Service() {
         }
     }
 
-    private fun applyPos() {
-        val l = lp ?: return
-        l.gravity = Gravity.TOP or (if (left) Gravity.START else Gravity.END)
-        l.x = 0
-        try {
-            wm?.updateViewLayout(box, l)
-        } catch (e: Exception) { }
-    }
-
     @Suppress("DEPRECATION")
     private fun build() {
         val w = getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -213,6 +204,7 @@ class OverlayService : Service() {
                 Toast.makeText(this, "Stabilizer on", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) { }
         }
+        addBtn(pn, "👆 AUTO CLICKER", "#087BCE") { startClicker() }
         addBtn(pn, "⬆ SWIPE UP", "#0B2A4F") { swipe() }
         autoTv = addBtn(pn, "▶ AUTO: OFF", "#0B2A4F") { cycleAuto() }
         addBtn(pn, "📱 RAHGEER", "#087BCE") { open(packageName) }
@@ -344,6 +336,16 @@ class OverlayService : Service() {
         }, 1500)
     }
 
+    private fun startClicker() {
+        if (AutoService.inst == null) {
+            Toast.makeText(this, "Enable RAHGEER Auto Toggle in Accessibility first", Toast.LENGTH_LONG).show()
+        }
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, ClickerService::class.java))
+        } catch (e: Exception) { }
+        setOpen(false)
+    }
+
     private fun swipe() {
         val s = SwipeService.inst
         if (s == null) {
@@ -418,7 +420,7 @@ class SideActivity : AppCompatActivity() {
         val p = UI.page(this, "Side Panel")
         val canDraw = Settings.canDrawOverlays(this)
         val swipeOn = SwipeService.inst != null
-        p.addView(UI.text(this, "A thin bar stays over any app. Drag it up or down, and drop it on the left or right edge. Tap it to open Boost, ping, quick apps and reel swipe. AUTO time: 15s, 30s, 1, 5, 10, 20, 30, 40, 50, 60 min.", 13f, "#E7EDF4"))
+        p.addView(UI.text(this, "A thin bar stays over any app. Drag it up or down, and drop it on the left or right edge. Tap it to open Boost, ping, Auto Clicker, quick apps and reel swipe. AUTO time: 15s, 30s, 1, 5, 10, 20, 30, 40, 50, 60 min.", 13f, "#E7EDF4"))
         p.addView(UI.text(this, "Draw over apps: ${if (canDraw) "ON" else "OFF"}\nReel swipe (Accessibility): ${if (swipeOn) "ON" else "OFF"}", 15f, "#24C9F5", true))
 
         val b1 = UI.button(this, "1. ALLOW DRAW OVER APPS", "#087BCE")
