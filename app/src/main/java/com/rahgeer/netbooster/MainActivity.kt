@@ -167,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         section(root, "Phone", listOf(
             "🔋 BATTERY" to BatteryActivity::class.java,
             "⏰ NET & HOTSPOT TIMER" to ScheduleActivity::class.java,
+            "🤖 AUTO TOGGLE (NET / HOTSPOT)" to AutoActivity::class.java,
             "📱 PHONE HEALTH & TESTS" to PhoneActivity::class.java,
             "🧹 BOOST & CLEAN" to BoostActivity::class.java
         ), green)
