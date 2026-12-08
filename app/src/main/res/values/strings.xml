@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="swipe_desc">Lets the Side Panel swipe the screen up when you press its button or turn on AUTO. It does not read your screen.</string>
-    <string name="auto_desc">At the Net and Hotspot timer times you set, opens the Quick Settings panel and presses the Mobile data or Hotspot tile. It reads only that panel for this purpose and ignores everything else.</string>
+    <string name="auto_desc">At the Net and Hotspot timer times you set, opens the Quick Settings panel and presses the Mobile data or Hotspot tile, or taps the point you saved. It looks only at that panel for this purpose.</string>
 </resources>
