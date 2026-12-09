@@ -47,7 +47,8 @@ class CkAct(
     var x2: Float,
     var y2: Float,
     var clicks: Int = 1,
-    var waitMs: Long = 1000L
+    var waitMs: Long = 1000L,
+    var atMin: Int = -1
 )
 
 object Ck {
@@ -60,11 +61,12 @@ object Ck {
                 try {
                     val a = CkAct(f[0].toInt(), f[1].toFloat(), f[2].toFloat(), f[3].toFloat(), f[4].toFloat())
                     if (f.size >= 7) {
-                        a.clicks = f[5].toInt()
+                        a.clicks = 1
                         a.waitMs = f[6].toLong()
                     } else {
                         a.waitMs = if (a.type == 1) 1500L else 1000L
                     }
+                    if (f.size >= 8) a.atMin = f[7].toInt()
                     out.add(a)
                 } catch (e: Exception) { }
             }
@@ -74,7 +76,7 @@ object Ck {
 
     fun save(c: Context, list: List<CkAct>) {
         c.getSharedPreferences("rnb", Context.MODE_PRIVATE).edit()
-            .putString("ck_acts", list.joinToString(";") { "${it.type},${it.x},${it.y},${it.x2},${it.y2},${it.clicks},${it.waitMs}" })
+            .putString("ck_acts", list.joinToString(";") { "${it.type},${it.x},${it.y},${it.x2},${it.y2},1,${it.waitMs},${it.atMin}" })
             .apply()
     }
 
@@ -104,23 +106,29 @@ object Ck {
     }
 
     fun cancel(c: Context) {
-        (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi(c))
-        c.getSharedPreferences("rnb", Context.MODE_PRIVATE).edit().putBoolean("ck_timer", false).remove("ck_next").apply()
+        try {
+            (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pi(c))
+        } catch (e: Exception) { }
+        c.getSharedPreferences("rnb", Context.MODE_PRIVATE).edit()
+            .putBoolean("ck_timer", false).putBoolean("ck_one", false).remove("ck_next").apply()
     }
 
-    fun scheduleAt(c: Context, at: Long) {
+    fun scheduleAt(c: Context, at: Long, oneShot: Boolean) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         try {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
         } catch (e: Exception) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
+            try {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
+            } catch (e2: Exception) { }
         }
-        c.getSharedPreferences("rnb", Context.MODE_PRIVATE).edit().putBoolean("ck_timer", true).putLong("ck_next", at).apply()
+        c.getSharedPreferences("rnb", Context.MODE_PRIVATE).edit()
+            .putBoolean("ck_timer", true).putBoolean("ck_one", oneShot).putLong("ck_next", at).apply()
     }
 
     fun schedule(c: Context) {
         val sp = c.getSharedPreferences("rnb", Context.MODE_PRIVATE)
-        scheduleAt(c, nextAt(sp.getInt("ck_sh", 0), sp.getInt("ck_sm", 0)))
+        scheduleAt(c, nextAt(sp.getInt("ck_sh", 0), sp.getInt("ck_sm", 0)), false)
     }
 }
 
@@ -133,20 +141,44 @@ class ClickerService : Service() {
     }
 
     private val h = Handler(Looper.getMainLooper())
+    private val ph = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
     private val acts = ArrayList<CkAct>()
     private val mks = ArrayList<Mk>()
     private var panel: View? = null
     private var bubble: TextView? = null
     private var startBtn: TextView? = null
+    private var keepView: View? = null
     private var running = false
     private var collapsed = false
     private var ready = false
+    private var polling = false
+    private var hold = false
     private var stopAt = 0L
     private var repeat = 1
     private val baseFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+
+    private val pollLoop = object : Runnable {
+        override fun run() {
+            val sp = prefs()
+            val now = System.currentTimeMillis()
+            val pending = sp.getBoolean("ck_timer", false)
+            val next = sp.getLong("ck_next", 0L)
+            var keep = hold || running
+            if (pending) {
+                if (now >= next - 300L) {
+                    fireTimer()
+                    keep = true
+                } else if (sp.getBoolean("ck_keep", true) && next - now <= 30 * 60000L) {
+                    keep = true
+                }
+            }
+            keepAwake(keep)
+            ph.postDelayed(this, 1000)
+        }
+    }
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -164,6 +196,11 @@ class ClickerService : Service() {
 
     private fun prefs() = getSharedPreferences("rnb", MODE_PRIVATE)
 
+    private fun note(m: String) {
+        val t = SimpleDateFormat("dd MMM HH:mm:ss", Locale.getDefault()).format(Date())
+        prefs().edit().putString("ck_last", "$t - $m").apply()
+    }
+
     private fun foreground() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
@@ -173,6 +210,7 @@ class ClickerService : Service() {
         val n = NotificationCompat.Builder(this, "rnb_click")
             .setSmallIcon(android.R.drawable.ic_menu_info_details)
             .setContentTitle("Auto clicker is on")
+            .setContentText("Waiting for your timer or controller")
             .addAction(0, "STOP", stop)
             .setOngoing(true)
             .setSilent(true)
@@ -191,18 +229,29 @@ class ClickerService : Service() {
                 shutdown()
                 return START_NOT_STICKY
             }
-            "RUN" -> {
-                init()
-                val sp = prefs()
-                if (sp.getBoolean("ck_timer", false)) {
-                    collapsed = true
-                    refreshUi()
-                    beginRun()
-                    if (sp.getBoolean("ck_daily", false)) Ck.schedule(this)
-                    else sp.edit().putBoolean("ck_timer", false).remove("ck_next").apply()
+            "DISARM" -> {
+                keepAwake(false)
+                if (!ready && !running) {
+                    shutdown()
+                    return START_NOT_STICKY
                 }
             }
-            else -> init()
+            "ARM" -> {
+                prepare()
+                startPoll()
+            }
+            "RUN" -> {
+                prepare()
+                startPoll()
+                val sp = prefs()
+                if (sp.getBoolean("ck_timer", false) && System.currentTimeMillis() >= sp.getLong("ck_next", 0L) - 3000L) {
+                    fireTimer()
+                }
+            }
+            else -> {
+                init()
+                startPoll()
+            }
         }
         return START_STICKY
     }
@@ -213,6 +262,13 @@ class ClickerService : Service() {
             acts.clear()
             acts.addAll(Ck.load(this))
             if (ready) rebuildMarkers()
+        }
+    }
+
+    private fun prepare() {
+        if (!ready && !running) {
+            acts.clear()
+            acts.addAll(Ck.load(this))
         }
     }
 
@@ -233,6 +289,65 @@ class ClickerService : Service() {
 
     private fun save() {
         Ck.save(this, acts)
+    }
+
+    private fun startPoll() {
+        if (polling) return
+        polling = true
+        ph.post(pollLoop)
+    }
+
+    private fun keepAwake(on: Boolean) {
+        if (on && keepView == null) {
+            if (!Settings.canDrawOverlays(this)) return
+            val v = View(this)
+            val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else WindowManager.LayoutParams.TYPE_PHONE
+            val l = WindowManager.LayoutParams(
+                1, 1, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                PixelFormat.TRANSLUCENT
+            )
+            l.gravity = Gravity.TOP or Gravity.START
+            try {
+                wm.addView(v, l)
+                keepView = v
+            } catch (e: Exception) { }
+        } else if (!on && keepView != null) {
+            try { wm.removeView(keepView) } catch (e: Exception) { }
+            keepView = null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wake() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val wl = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+                "rnb:ckwake"
+            )
+            wl.acquire(8000L)
+        } catch (e: Exception) { }
+    }
+
+    private fun fireTimer() {
+        val sp = prefs()
+        if (!sp.getBoolean("ck_timer", false)) return
+        if (sp.getBoolean("ck_daily", false) && !sp.getBoolean("ck_one", false)) {
+            Ck.schedule(this)
+        } else {
+            sp.edit().putBoolean("ck_timer", false).putBoolean("ck_one", false).remove("ck_next").apply()
+        }
+        hold = true
+        keepAwake(true)
+        wake()
+        collapsed = true
+        refreshUi()
+        note("Timer time reached, starting")
+        ph.postDelayed({ beginRun() }, 1500)
     }
 
     private fun lp(w: Int, hh: Int): WindowManager.LayoutParams {
@@ -573,26 +688,40 @@ class ClickerService : Service() {
         return Ck.nextAt(sp.getInt("ck_eh", 0), sp.getInt("ck_em", 0))
     }
 
+    private fun endIfIdle() {
+        if (!ready && !running && !prefs().getBoolean("ck_timer", false)) shutdown()
+    }
+
+    private fun fail(m: String) {
+        hold = false
+        note(m)
+        toast(m)
+        endIfIdle()
+    }
+
     private fun beginRun() {
         if (running) return
         syncCoords()
         if (acts.isEmpty()) {
-            toast("Add at least one point first")
+            fail("Add at least one point first")
             return
         }
         if (AutoService.inst == null) {
-            toast("Enable RAHGEER Auto Toggle in Accessibility first")
+            fail("Enable RAHGEER Auto Toggle in Accessibility first")
             return
         }
         if (!screenReady()) {
-            toast("Screen is off or locked, so the clicker did not start")
+            fail("Screen is off or locked, so the clicker could not start. Keep the screen on or remove the lock screen.")
             return
         }
         repeat = prefs().getInt("ck_repeat", 1)
         stopAt = nextStop()
         running = true
+        hold = false
         collapsed = true
+        startPoll()
         refreshUi()
+        note("Running")
         step(0, 0)
     }
 
@@ -604,15 +733,31 @@ class ClickerService : Service() {
         s.dispatchGesture(g, null, null)
     }
 
-    private fun step(i: Int, round: Int) {
+    private fun targetFor(min: Int): Long {
+        val now = System.currentTimeMillis()
+        val c = Calendar.getInstance()
+        c.set(Calendar.HOUR_OF_DAY, min / 60)
+        c.set(Calendar.MINUTE, min % 60)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        var t = c.timeInMillis
+        if (t < now - 120000L) t += 86400000L
+        return t
+    }
+
+    private fun waitThen(target: Long, next: () -> Unit) {
         if (!running) return
         if (stopAt > 0 && System.currentTimeMillis() >= stopAt) {
             stopRun("Stop time reached")
             return
         }
-        val s = AutoService.inst
-        if (s == null) {
-            stopRun("Accessibility service is off")
+        if (System.currentTimeMillis() >= target) next() else h.postDelayed({ waitThen(target, next) }, 500)
+    }
+
+    private fun step(i: Int, round: Int) {
+        if (!running) return
+        if (stopAt > 0 && System.currentTimeMillis() >= stopAt) {
+            stopRun("Stop time reached")
             return
         }
         if (i >= acts.size) {
@@ -620,19 +765,28 @@ class ClickerService : Service() {
             return
         }
         val a = acts[i]
-        var busyMs: Long
+        if (round == 0 && a.atMin >= 0) {
+            waitThen(targetFor(a.atMin)) { doAct(i, round) }
+        } else {
+            doAct(i, round)
+        }
+    }
+
+    private fun doAct(i: Int, round: Int) {
+        if (!running) return
+        val s = AutoService.inst
+        if (s == null) {
+            stopRun("Accessibility service is off")
+            return
+        }
+        val a = acts[i]
+        val busyMs: Long
         if (a.type == 1) {
             gesture(s, a.x, a.y, a.x2, a.y2, 350L)
             busyMs = 350L
         } else {
-            val n = a.clicks.coerceIn(1, 10)
-            for (k in 0 until n) {
-                h.postDelayed({
-                    val sv = AutoService.inst
-                    if (running && sv != null) gesture(sv, a.x, a.y, a.x, a.y, 60L)
-                }, 200L * k)
-            }
-            busyMs = 200L * (n - 1) + 60L
+            gesture(s, a.x, a.y, a.x, a.y, 60L)
+            busyMs = 60L
         }
         val wait = a.waitMs.coerceAtLeast(100L)
         var ni = i + 1
@@ -651,14 +805,21 @@ class ClickerService : Service() {
     private fun stopRun(msg: String) {
         if (!running) return
         running = false
+        hold = false
         h.removeCallbacksAndMessages(null)
         refreshUi()
+        note(msg)
         toast(msg)
+        endIfIdle()
     }
 
     private fun shutdown() {
         running = false
+        hold = false
+        polling = false
         h.removeCallbacksAndMessages(null)
+        ph.removeCallbacksAndMessages(null)
+        keepAwake(false)
         clearMarkerViews()
         panel?.let {
             try { wm.removeView(it) } catch (e: Exception) { }
@@ -676,6 +837,8 @@ class ClickerService : Service() {
 
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
+        ph.removeCallbacksAndMessages(null)
+        keepAwake(false)
         clearMarkerViews()
         panel?.let {
             try { wm.removeView(it) } catch (e: Exception) { }
@@ -716,45 +879,58 @@ class ClickerActivity : AppCompatActivity() {
         build()
     }
 
-    private fun pointsCard(p: LinearLayout) {
+    private fun toast(m: String) {
+        Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+    }
+
+    private fun pickAt(list: List<CkAct>, a: CkAct) {
+        val is24 = getSharedPreferences("rnb", MODE_PRIVATE).getBoolean("ck_24h", false)
+        val h0 = if (a.atMin >= 0) a.atMin / 60 else 7
+        val m0 = if (a.atMin >= 0) a.atMin % 60 else 0
+        TimePickerDialog(this, { _, hh, mm ->
+            a.atMin = hh * 60 + mm
+            commit(list)
+        }, h0, m0, is24).show()
+    }
+
+    private fun pointsCard(p: LinearLayout, is24: Boolean) {
         val list = Ck.load(this)
-        p.addView(UI.text(this, "Points (${list.size})", 16f, "#24C9F5", true))
         if (list.isEmpty()) {
-            p.addView(UI.text(this, "No points yet. Show the controller, then press ＋TAP or ＋SWIPE.", 12f, "#E7EDF4"))
+            p.addView(UI.text(this, "No points yet. Press SHOW CONTROLLER, then ＋TAP or ＋SWIPE.", 12f, "#E7EDF4"))
             return
         }
         for ((i, a) in list.withIndex()) {
             val c = UI.card(this)
-            c.addView(UI.text(this, "#${i + 1}  ${if (a.type == 1) "SWIPE" else "TAP"}", 15f, "#24C9F5", true))
-            val clicks = if (a.type == 0) "Clicks: ${a.clicks}     " else ""
-            c.addView(UI.text(this, clicks + String.format(Locale.US, "Wait after: %.1f s", a.waitMs / 1000.0), 13f))
-            val r1 = ArrayList<Pair<String, () -> Unit>>()
-            if (a.type == 0) {
-                r1.add("CLICKS −" to { a.clicks = (a.clicks - 1).coerceAtLeast(1); commit(list) })
-                r1.add("CLICKS +" to { a.clicks = (a.clicks + 1).coerceAtMost(10); commit(list) })
-            }
-            r1.add("WAIT −" to { a.waitMs = (a.waitMs - 500L).coerceAtLeast(100L); commit(list) })
-            r1.add("WAIT +" to { a.waitMs = a.waitMs + 500L; commit(list) })
-            c.addView(rowOf(r1))
-            val r2 = ArrayList<Pair<String, () -> Unit>>()
-            r2.add("▲ UP" to {
-                if (i > 0) {
-                    val t = list[i]
-                    list[i] = list[i - 1]
-                    list[i - 1] = t
-                }
-                commit(list)
-            })
-            r2.add("▼ DOWN" to {
-                if (i < list.size - 1) {
-                    val t = list[i]
-                    list[i] = list[i + 1]
-                    list[i + 1] = t
-                }
-                commit(list)
-            })
-            r2.add("✖ DELETE" to { list.removeAt(i); commit(list) })
-            c.addView(rowOf(r2))
+            c.addView(UI.text(this, "#${i + 1}  ${if (a.type == 1) "SWIPE" else "TAP (one click)"}", 15f, "#24C9F5", true))
+            val at = if (a.atMin >= 0) "Runs at ${Ck.fmt(a.atMin / 60, a.atMin % 60, is24)}" else "No fixed time (follows the order)"
+            c.addView(UI.text(this, at + String.format(Locale.US, "\nWait after: %.1f s", a.waitMs / 1000.0), 13f))
+            c.addView(rowOf(listOf(
+                "⏰ SET TIME" to { pickAt(list, a) },
+                "CLEAR TIME" to { a.atMin = -1; commit(list) }
+            ), "#087BCE"))
+            c.addView(rowOf(listOf(
+                "WAIT −" to { a.waitMs = (a.waitMs - 500L).coerceAtLeast(100L); commit(list) },
+                "WAIT +" to { a.waitMs = a.waitMs + 500L; commit(list) }
+            )))
+            c.addView(rowOf(listOf(
+                "▲ UP" to {
+                    if (i > 0) {
+                        val t = list[i]
+                        list[i] = list[i - 1]
+                        list[i - 1] = t
+                    }
+                    commit(list)
+                },
+                "▼ DOWN" to {
+                    if (i < list.size - 1) {
+                        val t = list[i]
+                        list[i] = list[i + 1]
+                        list[i + 1] = t
+                    }
+                    commit(list)
+                },
+                "✖ DELETE" to { list.removeAt(i); commit(list) }
+            )))
             p.addView(c)
         }
     }
@@ -768,12 +944,23 @@ class ClickerActivity : AppCompatActivity() {
         }, h0, m0, is24).show()
     }
 
-    private fun inMin(minutes: Int) {
-        val sp = getSharedPreferences("rnb", MODE_PRIVATE)
-        sp.edit().putBoolean("ck_daily", false).apply()
-        Ck.scheduleAt(this, System.currentTimeMillis() + minutes * 60000L)
-        Toast.makeText(this, "Timer set", Toast.LENGTH_SHORT).show()
+    private fun arm() {
+        ContextCompat.startForegroundService(this, Intent(this, ClickerService::class.java).setAction("ARM"))
+    }
+
+    private fun inSec(sec: Int) {
+        if (Ck.load(this).isEmpty()) {
+            toast("Add at least one point first")
+            return
+        }
+        Ck.scheduleAt(this, System.currentTimeMillis() + sec * 1000L, true)
+        arm()
+        toast(if (sec < 60) "Starts in $sec seconds. Open the app you want to click now." else "Timer set")
         build()
+    }
+
+    private fun head(c: LinearLayout, t: String) {
+        c.addView(UI.text(this, t, 17f, "#24C9F5", true))
     }
 
     private fun build() {
@@ -781,74 +968,78 @@ class ClickerActivity : AppCompatActivity() {
         val sp = getSharedPreferences("rnb", MODE_PRIVATE)
         val is24 = sp.getBoolean("ck_24h", false)
 
-        p.addView(UI.text(this, "Taps and swipes by itself, fully offline. Do not use it inside competitive games: automation can get your account banned.", 13f, "#E7EDF4"))
+        p.addView(UI.text(this, "Swipes and taps by itself, fully offline. Do not use it inside competitive games: automation can get your account banned.", 12f, "#E7EDF4"))
+
+        val c1 = UI.card(this)
+        head(c1, "① Setup")
         val ok1 = Settings.canDrawOverlays(this)
         val ok2 = AutoService.inst != null
-        p.addView(UI.text(this, "Draw over apps: ${if (ok1) "ON" else "OFF"}\nRAHGEER Auto Toggle service: ${if (ok2) "ON" else "OFF"}", 14f, "#24C9F5", true))
-
-        val b1 = UI.button(this, "1. ALLOW DRAW OVER APPS", "#087BCE")
+        c1.addView(UI.text(this, "${if (ok1) "✅" else "⬜"} Draw over apps\n${if (ok2) "✅" else "⬜"} RAHGEER Auto Toggle service", 14f))
+        val b1 = UI.button(this, "ALLOW DRAW OVER APPS", "#087BCE")
         b1.setOnClickListener {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
-        val b2 = UI.button(this, "2. ENABLE RAHGEER AUTO TOGGLE (ACCESSIBILITY)", "#087BCE")
+        val b2 = UI.button(this, "ENABLE RAHGEER AUTO TOGGLE (ACCESSIBILITY)", "#087BCE")
         b2.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        val b3 = UI.button(this, "3. SHOW CONTROLLER", "#1BAA4B")
+        c1.addView(b1)
+        c1.addView(b2)
+        p.addView(c1)
+
+        val c2 = UI.card(this)
+        head(c2, "② Points")
+        val b3 = UI.button(this, "SHOW CONTROLLER", "#1BAA4B")
         b3.setOnClickListener {
             if (!Settings.canDrawOverlays(this)) {
-                Toast.makeText(this, "Do step 1 first", Toast.LENGTH_LONG).show()
+                toast("Allow draw over apps first")
             } else {
-                if (AutoService.inst == null) {
-                    Toast.makeText(this, "Also do step 2, or the clicks will not work", Toast.LENGTH_LONG).show()
-                }
+                if (AutoService.inst == null) toast("Also enable the Auto Toggle service, or the clicks will not work")
                 ContextCompat.startForegroundService(this, Intent(this, ClickerService::class.java))
             }
         }
-        val b4 = UI.button(this, "HIDE CONTROLLER (STOP)", "#B3261E")
+        val b4 = UI.button(this, "HIDE CONTROLLER", "#B3261E")
         b4.setOnClickListener { startService(Intent(this, ClickerService::class.java).setAction("STOP")) }
-        p.addView(b1)
-        p.addView(b2)
-        p.addView(b3)
-        p.addView(b4)
-        p.addView(UI.text(this, "Use: press ＋TAP and drag the numbered circle onto a button. ＋SWIPE gives a green S (start) and a red E (end). Long-press a circle to remove that point. START hides the circles and leaves a small 👆 button on the edge; tap it to stop or to open the controller again.", 12f, "#E7EDF4"))
+        c2.addView(b3)
+        c2.addView(b4)
+        c2.addView(UI.text(this, "Press ＋TAP and drag the numbered circle onto a button. ＋SWIPE gives a green S (start) and a red E (end). Long-press a circle to remove it. START hides everything and leaves a small 👆 button on the edge.", 12f, "#E7EDF4"))
+        p.addView(c2)
+        pointsCard(p, is24)
 
-        pointsCard(p)
-
-        val c1 = UI.card(this)
+        val c3 = UI.card(this)
         val rep = sp.getInt("ck_repeat", 1)
-        c1.addView(UI.text(this, "Run the list: " + (if (rep == 0) "until stopped" else if (rep == 1) "once" else "$rep times"), 15f, "#24C9F5", true))
-        c1.addView(rowOf(listOf(
+        head(c3, "③ Run the list: " + (if (rep == 0) "until stopped" else if (rep == 1) "ONCE" else "$rep times"))
+        c3.addView(rowOf(listOf(
             "ONCE" to { sp.edit().putInt("ck_repeat", 1).apply(); build() },
             "2×" to { sp.edit().putInt("ck_repeat", 2).apply(); build() },
             "3×" to { sp.edit().putInt("ck_repeat", 3).apply(); build() },
             "5×" to { sp.edit().putInt("ck_repeat", 5).apply(); build() },
             "∞" to { sp.edit().putInt("ck_repeat", 0).apply(); build() }
         )))
-        p.addView(c1)
+        p.addView(c3)
 
-        val c2 = UI.card(this)
-        c2.addView(UI.text(this, "Timer", 16f, "#24C9F5", true))
+        val c4 = UI.card(this)
+        head(c4, "④ Timer")
         val sw24 = Switch(this)
         sw24.text = "24-hour clock (off = AM/PM)"
         sw24.setTextColor(Color.WHITE)
         sw24.isChecked = is24
         sw24.setOnCheckedChangeListener { _, c -> sp.edit().putBoolean("ck_24h", c).apply(); build() }
-        c2.addView(sw24)
+        c4.addView(sw24)
 
         val hasStart = sp.getBoolean("ck_has_start", false)
         val sTxt = if (hasStart) "START AT  ${Ck.fmt(sp.getInt("ck_sh", 0), sp.getInt("ck_sm", 0), is24)}   (tap to change)" else "SET START TIME"
         val sBtn = UI.button(this, sTxt, "#087BCE")
         sBtn.setOnClickListener { pick(sp, "ck_sh", "ck_sm", "ck_has_start", is24) }
-        c2.addView(sBtn)
+        c4.addView(sBtn)
 
         val hasStop = sp.getBoolean("ck_has_stop", false)
         val eTxt = if (hasStop) "STOP AT  ${Ck.fmt(sp.getInt("ck_eh", 0), sp.getInt("ck_em", 0), is24)}   (tap to change)" else "SET STOP TIME (optional)"
         val eBtn = UI.button(this, eTxt, "#0B2A4F")
         eBtn.setOnClickListener { pick(sp, "ck_eh", "ck_em", "ck_has_stop", is24) }
-        c2.addView(eBtn)
+        c4.addView(eBtn)
         if (hasStop) {
             val clr = UI.button(this, "CLEAR STOP TIME", "#0B2A4F")
             clr.setOnClickListener { sp.edit().putBoolean("ck_has_stop", false).apply(); build() }
-            c2.addView(clr)
+            c4.addView(clr)
         }
 
         val daily = Switch(this)
@@ -856,57 +1047,76 @@ class ClickerActivity : AppCompatActivity() {
         daily.setTextColor(Color.WHITE)
         daily.isChecked = sp.getBoolean("ck_daily", false)
         daily.setOnCheckedChangeListener { _, c -> sp.edit().putBoolean("ck_daily", c).apply() }
-        c2.addView(daily)
+        c4.addView(daily)
+
+        val keep = Switch(this)
+        keep.text = "Keep the screen on for 30 min before the timer"
+        keep.setTextColor(Color.WHITE)
+        keep.isChecked = sp.getBoolean("ck_keep", true)
+        keep.setOnCheckedChangeListener { _, c -> sp.edit().putBoolean("ck_keep", c).apply() }
+        c4.addView(keep)
 
         val set = UI.button(this, "SET TIMER", "#1BAA4B")
         set.setOnClickListener {
             if (!sp.getBoolean("ck_has_start", false)) {
-                Toast.makeText(this, "Set the start time first", Toast.LENGTH_LONG).show()
+                toast("Set the start time first")
                 return@setOnClickListener
             }
             if (Ck.load(this).isEmpty()) {
-                Toast.makeText(this, "Add at least one point first", Toast.LENGTH_LONG).show()
+                toast("Add at least one point first")
                 return@setOnClickListener
             }
             Ck.schedule(this)
-            Toast.makeText(this, "Timer set", Toast.LENGTH_SHORT).show()
+            arm()
+            toast("Timer set")
             build()
         }
         val cancel = UI.button(this, "CANCEL TIMER", "#B3261E")
         cancel.setOnClickListener {
             Ck.cancel(this)
+            startService(Intent(this, ClickerService::class.java).setAction("DISARM"))
             build()
         }
-        c2.addView(set)
-        c2.addView(cancel)
+        c4.addView(set)
+        c4.addView(cancel)
 
-        c2.addView(UI.text(this, "Or start after:", 12f))
-        c2.addView(rowOf(listOf(
-            "5 min" to { inMin(5) },
-            "10 min" to { inMin(10) },
-            "30 min" to { inMin(30) },
-            "1 hr" to { inMin(60) },
-            "2 hr" to { inMin(120) }
+        c4.addView(UI.text(this, "Quick timers (good for testing):", 12f))
+        c4.addView(rowOf(listOf(
+            "10 sec" to { inSec(10) },
+            "1 min" to { inSec(60) },
+            "5 min" to { inSec(300) },
+            "10 min" to { inSec(600) },
+            "30 min" to { inSec(1800) }
+        )))
+        c4.addView(rowOf(listOf(
+            "1 hr" to { inSec(3600) },
+            "2 hr" to { inSec(7200) },
+            "6 hr" to { inSec(21600) }
         )))
 
         val nxt = sp.getLong("ck_next", 0L)
         if (sp.getBoolean("ck_timer", false) && nxt > System.currentTimeMillis()) {
-            val f = if (is24) "dd MMM, HH:mm" else "dd MMM, hh:mm a"
-            c2.addView(UI.text(this, "Next start: " + SimpleDateFormat(f, Locale.getDefault()).format(Date(nxt)), 13f, "#1BAA4B", true))
+            val f = if (is24) "dd MMM, HH:mm:ss" else "dd MMM, hh:mm:ss a"
+            c4.addView(UI.text(this, "Next start: " + SimpleDateFormat(f, Locale.getDefault()).format(Date(nxt)), 13f, "#1BAA4B", true))
         } else {
-            c2.addView(UI.text(this, "No timer set.", 12f, "#E7EDF4"))
+            c4.addView(UI.text(this, "No timer set.", 12f, "#E7EDF4"))
         }
         if (Build.VERSION.SDK_INT >= 31) {
-            val ex = UI.button(this, "ALLOW EXACT ALARMS (for on-time start)", "#0B2A4F")
+            val ex = UI.button(this, "ALLOW EXACT ALARMS (recommended)", "#0B2A4F")
             ex.setOnClickListener {
                 try {
                     startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
                 } catch (e: Exception) { }
             }
-            c2.addView(ex)
+            c4.addView(ex)
         }
-        p.addView(c2)
+        p.addView(c4)
 
-        p.addView(UI.text(this, "To switch mobile data off at a time: ＋SWIPE with S near the very top edge and E in the middle (this pulls the panel down), wait 1.5 s, then ＋TAP on the Mobile data tile. Keep Run = ONCE, set the time, press SET TIMER. The screen must be on and unlocked at that time.", 12f, "#E7EDF4"))
+        val c5 = UI.card(this)
+        head(c5, "Last result")
+        c5.addView(UI.text(this, sp.getString("ck_last", "Nothing has run yet.") ?: "", 13f))
+        p.addView(c5)
+
+        p.addView(UI.text(this, "To switch mobile data off at a time: ＋SWIPE with S near the very top edge and E in the middle (this pulls the panel down), then ＋TAP on the Mobile data tile. Use ⏰ SET TIME on each point if you want different times, keep Run = ONCE, then SET TIMER. If the phone has a PIN or pattern, keep the screen on at that time.", 12f, "#E7EDF4"))
     }
 }
